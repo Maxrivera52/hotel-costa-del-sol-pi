@@ -30,7 +30,9 @@ public class LoginBean implements Serializable {
     private final AuthService authService = new AuthService();
 
     public String autenticar() {
-        UsuarioDTO user = authService.autenticar(username, password);
+        String rawPassword = this.password;
+        this.password = null;
+        UsuarioDTO user = authService.autenticar(username, rawPassword);
         if (user != null) {
             this.usuarioLogueado = user;
             this.autenticado = true;

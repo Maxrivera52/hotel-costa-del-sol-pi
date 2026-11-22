@@ -4,6 +4,8 @@
                 xmlns:ui="jakarta.faces.facelets"
                 template="/WEB-INF/templates/layout.xhtml">
 
+    <ui:param name="statelessView" value="#{true}"/>
+
     <ui:define name="title">Hotel Costa del Sol - Iniciar Sesión</ui:define>
 
     <ui:define name="content">
@@ -17,6 +19,13 @@
                     </div>
 
                     <div class="card-body p-4 p-md-5 bg-white">
+                        <h:panelGroup layout="block"
+                                      rendered="#{param.expired eq 'true'}"
+                                      styleClass="alert alert-warning py-2 px-3 small">
+                            <i class="bi bi-clock-history me-1"></i>
+                            Su sesión ha expirado. Por favor, vuelva a iniciar sesión.
+                        </h:panelGroup>
+
                         <h:messages globalOnly="true" styleClass="alert alert-danger list-unstyled py-2 px-3 small"/>
 
                         <h:form id="formLogin">

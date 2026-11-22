@@ -4,6 +4,10 @@
               xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-facesconfig_4_0.xsd"
               version="4.0">
 
+    <factory>
+        <exception-handler-factory>com.utp.hotelcostadelsol.config.ViewExpiredExceptionHandlerFactory</exception-handler-factory>
+    </factory>
+
     <navigation-rule>
         <from-view-id>/login.xhtml</from-view-id>
         <navigation-case>

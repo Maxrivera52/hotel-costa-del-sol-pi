@@ -8,11 +8,19 @@
 
     <context-param>
         <param-name>jakarta.faces.PROJECT_STAGE</param-name>
-        <param-value>Development</param-value>
+        <param-value>Production</param-value>
     </context-param>
     <context-param>
         <param-name>jakarta.faces.FACELETS_SKIP_COMMENTS</param-name>
         <param-value>true</param-value>
+    </context-param>
+    <context-param>
+        <param-name>jakarta.faces.NUMBER_OF_VIEWS_IN_SESSION</param-name>
+        <param-value>30</param-value>
+    </context-param>
+    <context-param>
+        <param-name>com.sun.faces.numberOfLogicalViews</param-name>
+        <param-value>30</param-value>
     </context-param>
 
     <servlet>
@@ -28,13 +36,18 @@
     </servlet-mapping>
 
     <session-config>
-        <session-timeout>30</session-timeout>
+        <session-timeout>60</session-timeout>
         <cookie-config>
             <http-only>true</http-only>
             <secure>false</secure>
         </cookie-config>
         <tracking-mode>COOKIE</tracking-mode>
     </session-config>
+
+    <error-page>
+        <exception-type>jakarta.faces.application.ViewExpiredException</exception-type>
+        <location>/login.xhtml?expired=true</location>
+    </error-page>
 
     <welcome-file-list>
         <welcome-file>index.xhtml</welcome-file>
