@@ -8,20 +8,47 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Properties;
 
 /**
  * Gestor centralizado del pool de conexiones HikariCP sobre PostgreSQL.
+ * Soporta variables de entorno en la nube (Railway: DATABASE_URL, PGHOST/PGUSER/PGPASSWORD,
+ * DB_URL) y fallback local mediante config/db.properties.
  * Integra registro estructurado con Logback (SLF4J), validaciones con Google Guava
  * y saneamiento de parametros con Apache Commons Lang3.
  */
 public final class DatabaseConfig {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseConfig.class);
+    private static final String DEFAULT_DRIVER = "org.postgresql.Driver";
+    private static final String DEFAULT_PG_PORT = "5432";
+    private static final String DEFAULT_PG_DATABASE = "railway";
+    private static final int DEFAULT_MAX_POOL_SIZE = 10;
+    private static final int DEFAULT_MIN_IDLE = 2;
+    private static final long DEFAULT_CONNECTION_TIMEOUT_MS = 15000L;
+    private static final long DEFAULT_ENV_INIT_FAIL_TIMEOUT_MS = 5000L;
+    private static final long DEFAULT_LOCAL_INIT_FAIL_TIMEOUT_MS = 1200L;
+
     private static HikariDataSource dataSource;
     private static boolean dbAvailable = false;
+
+    record DbConnectionSettings(
+            String driver,
+            String jdbcUrl,
+            String username,
+            String password,
+            int maximumPoolSize,
+            int minimumIdle,
+            long connectionTimeoutMs,
+            long initializationFailTimeoutMs,
+            boolean fromEnvironment
+    ) {}
 
     static {
         initDataSource();
@@ -32,39 +59,238 @@ public final class DatabaseConfig {
     }
 
     private static synchronized void initDataSource() {
+        DbConnectionSettings settings = null;
         try (InputStream input = DatabaseConfig.class.getClassLoader().getResourceAsStream("config/db.properties")) {
             Properties prop = new Properties();
             if (input != null) {
                 prop.load(input);
             }
 
-            String driver = StringUtils.defaultIfBlank(prop.getProperty("db.driver"), "org.postgresql.Driver");
-            String url = StringUtils.defaultIfBlank(prop.getProperty("db.url"), "jdbc:postgresql://localhost:5432/hotel_costa_sol_pi");
-            String user = StringUtils.defaultIfBlank(prop.getProperty("db.user"), "postgres");
-            String password = prop.getProperty("db.password", "1234");
+            settings = resolveConnectionSettings(System.getenv(), prop);
+            if (StringUtils.isBlank(settings.jdbcUrl())) {
+                LOGGER.info("No se configuro URL JDBC de PostgreSQL. Activando modo resiliente en memoria.");
+                dbAvailable = false;
+                return;
+            }
 
-            Preconditions.checkArgument(StringUtils.isNotBlank(url), "La URL JDBC no puede estar vacia");
+            Preconditions.checkArgument(StringUtils.isNotBlank(settings.driver()), "El driver JDBC no puede estar vacio");
 
             HikariConfig config = new HikariConfig();
-            config.setDriverClassName(driver);
-            config.setJdbcUrl(url);
-            config.setUsername(user);
-            config.setPassword(password);
+            config.setDriverClassName(settings.driver());
+            config.setJdbcUrl(settings.jdbcUrl());
+            if (StringUtils.isNotBlank(settings.username())) {
+                config.setUsername(settings.username());
+            }
+            if (settings.password() != null) {
+                config.setPassword(settings.password());
+            }
 
-            config.setMaximumPoolSize(Integer.parseInt(prop.getProperty("db.pool.maximumPoolSize", "10")));
-            config.setMinimumIdle(Integer.parseInt(prop.getProperty("db.pool.minimumIdle", "2")));
-            config.setConnectionTimeout(Long.parseLong(prop.getProperty("db.pool.connectionTimeout", "2500")));
-            config.setInitializationFailTimeout(1200);
+            config.setMaximumPoolSize(settings.maximumPoolSize());
+            config.setMinimumIdle(settings.minimumIdle());
+            config.setConnectionTimeout(settings.connectionTimeoutMs());
+            config.setInitializationFailTimeout(settings.initializationFailTimeoutMs());
 
             dataSource = new HikariDataSource(config);
             try (Connection conn = dataSource.getConnection()) {
                 dbAvailable = true;
-                LOGGER.info("Conectado exitosamente al pool PostgreSQL/HikariCP en {}", url);
+                String sourceLabel = settings.fromEnvironment() ? "variables de entorno" : "config/db.properties";
+                LOGGER.info("Conectado exitosamente al pool PostgreSQL/HikariCP ({}) en {}", sourceLabel, settings.jdbcUrl());
             }
         } catch (Exception ex) {
-            LOGGER.info("PostgreSQL local no detectado en puerto 5432 ({}). Activando modo resiliente en memoria para evaluacion/demostracion.", ex.getMessage());
+            String sourceLabel = (settings != null && settings.fromEnvironment())
+                    ? "variables de entorno"
+                    : "config/db.properties";
+            LOGGER.info("PostgreSQL no accesible desde {} ({}). Activando modo resiliente en memoria para evaluacion/demostracion.",
+                    sourceLabel, ex.getMessage());
             dbAvailable = false;
         }
+    }
+
+    static DbConnectionSettings resolveConnectionSettings(Map<String, String> env, Properties prop) {
+        Map<String, String> safeEnv = env != null ? env : Map.of();
+        Properties safeProp = prop != null ? prop : new Properties();
+
+        String driver = firstNonBlank(safeEnv.get("DB_DRIVER"), safeProp.getProperty("db.driver"), DEFAULT_DRIVER);
+        String jdbcUrl = null;
+        String username = null;
+        String password = null;
+        boolean fromEnvironment = false;
+
+        String envDbUrl = StringUtils.trimToNull(safeEnv.get("DB_URL"));
+        String envDatabaseUrl = StringUtils.trimToNull(safeEnv.get("DATABASE_URL"));
+        String envPgHost = StringUtils.trimToNull(safeEnv.get("PGHOST"));
+
+        if (envDbUrl != null) {
+            fromEnvironment = true;
+            if (isPostgresUri(envDbUrl)) {
+                ParsedPostgresUri parsed = parsePostgresUri(envDbUrl);
+                jdbcUrl = parsed.jdbcUrl();
+                username = firstNonBlank(safeEnv.get("DB_USER"), parsed.username(), safeProp.getProperty("db.user"), "");
+                password = firstNonNull(
+                        StringUtils.trimToNull(safeEnv.get("DB_PASSWORD")),
+                        parsed.password(),
+                        safeProp.getProperty("db.password")
+                );
+            } else {
+                jdbcUrl = envDbUrl;
+                username = firstNonBlank(safeEnv.get("DB_USER"), safeProp.getProperty("db.user"), "");
+                password = firstNonNull(
+                        StringUtils.trimToNull(safeEnv.get("DB_PASSWORD")),
+                        safeProp.getProperty("db.password")
+                );
+            }
+        } else if (envDatabaseUrl != null) {
+            fromEnvironment = true;
+            if (isPostgresUri(envDatabaseUrl)) {
+                ParsedPostgresUri parsed = parsePostgresUri(envDatabaseUrl);
+                jdbcUrl = parsed.jdbcUrl();
+                username = firstNonBlank(safeEnv.get("DB_USER"), parsed.username(), "");
+                password = firstNonNull(StringUtils.trimToNull(safeEnv.get("DB_PASSWORD")), parsed.password());
+            } else {
+                jdbcUrl = envDatabaseUrl;
+                username = firstNonBlank(safeEnv.get("DB_USER"), safeProp.getProperty("db.user"), "");
+                password = firstNonNull(
+                        StringUtils.trimToNull(safeEnv.get("DB_PASSWORD")),
+                        safeProp.getProperty("db.password")
+                );
+            }
+        } else if (envPgHost != null) {
+            fromEnvironment = true;
+            String pgPort = firstNonBlank(safeEnv.get("PGPORT"), DEFAULT_PG_PORT);
+            String pgDatabase = firstNonBlank(safeEnv.get("PGDATABASE"), DEFAULT_PG_DATABASE);
+            String pgSslMode = StringUtils.trimToNull(safeEnv.get("PGSSLMODE"));
+
+            StringBuilder urlBuilder = new StringBuilder("jdbc:postgresql://")
+                    .append(envPgHost)
+                    .append(":")
+                    .append(pgPort)
+                    .append("/")
+                    .append(pgDatabase);
+            if (pgSslMode != null) {
+                urlBuilder.append("?sslmode=").append(pgSslMode);
+            }
+            jdbcUrl = urlBuilder.toString();
+            username = firstNonBlank(safeEnv.get("PGUSER"), safeEnv.get("DB_USER"), "");
+            password = firstNonNull(safeEnv.get("PGPASSWORD"), safeEnv.get("DB_PASSWORD"));
+        } else {
+            jdbcUrl = StringUtils.trimToNull(safeProp.getProperty("db.url"));
+            username = StringUtils.trimToEmpty(safeProp.getProperty("db.user"));
+            password = safeProp.getProperty("db.password");
+        }
+
+        int maximumPoolSize = parseIntSetting(
+                safeEnv.get("DB_POOL_MAX_SIZE"),
+                safeProp.getProperty("db.pool.maximumPoolSize"),
+                DEFAULT_MAX_POOL_SIZE
+        );
+        int minimumIdle = parseIntSetting(
+                safeEnv.get("DB_POOL_MIN_IDLE"),
+                safeProp.getProperty("db.pool.minimumIdle"),
+                DEFAULT_MIN_IDLE
+        );
+        long connectionTimeoutMs = parseLongSetting(
+                safeEnv.get("DB_CONNECTION_TIMEOUT"),
+                safeProp.getProperty("db.pool.connectionTimeout"),
+                DEFAULT_CONNECTION_TIMEOUT_MS
+        );
+        long defaultInitFailTimeout = fromEnvironment ? DEFAULT_ENV_INIT_FAIL_TIMEOUT_MS : DEFAULT_LOCAL_INIT_FAIL_TIMEOUT_MS;
+        long initializationFailTimeoutMs = parseLongSetting(
+                safeEnv.get("DB_INIT_FAIL_TIMEOUT"),
+                safeProp.getProperty("db.pool.initializationFailTimeout"),
+                defaultInitFailTimeout
+        );
+
+        return new DbConnectionSettings(
+                driver,
+                jdbcUrl,
+                username,
+                password,
+                maximumPoolSize,
+                minimumIdle,
+                connectionTimeoutMs,
+                initializationFailTimeoutMs,
+                fromEnvironment
+        );
+    }
+
+    private static boolean isPostgresUri(String value) {
+        String lower = value.toLowerCase();
+        return lower.startsWith("postgres://") || lower.startsWith("postgresql://");
+    }
+
+    private record ParsedPostgresUri(String jdbcUrl, String username, String password) {}
+
+    private static ParsedPostgresUri parsePostgresUri(String rawUri) {
+        URI uri = URI.create(rawUri);
+        String host = uri.getHost();
+        Preconditions.checkArgument(StringUtils.isNotBlank(host), "URI de PostgreSQL sin host valido");
+
+        int port = uri.getPort() > 0 ? uri.getPort() : Integer.parseInt(DEFAULT_PG_PORT);
+        String rawPath = StringUtils.defaultString(uri.getPath());
+        String database = rawPath.startsWith("/") ? rawPath.substring(1) : rawPath;
+        Preconditions.checkArgument(StringUtils.isNotBlank(database), "URI de PostgreSQL sin base de datos");
+
+        StringBuilder jdbc = new StringBuilder("jdbc:postgresql://")
+                .append(host)
+                .append(":")
+                .append(port)
+                .append("/")
+                .append(database);
+        if (StringUtils.isNotBlank(uri.getRawQuery())) {
+            jdbc.append("?").append(uri.getRawQuery());
+        }
+
+        String user = null;
+        String pass = null;
+        String rawUserInfo = uri.getRawUserInfo();
+        if (StringUtils.isNotBlank(rawUserInfo)) {
+            int colonIdx = rawUserInfo.indexOf(':');
+            if (colonIdx >= 0) {
+                user = decodeUrlPart(rawUserInfo.substring(0, colonIdx));
+                pass = decodeUrlPart(rawUserInfo.substring(colonIdx + 1));
+            } else {
+                user = decodeUrlPart(rawUserInfo);
+            }
+        }
+        return new ParsedPostgresUri(jdbc.toString(), user, pass);
+    }
+
+    private static String decodeUrlPart(String encoded) {
+        return URLDecoder.decode(encoded, StandardCharsets.UTF_8);
+    }
+
+    private static String firstNonBlank(String... candidates) {
+        for (String candidate : candidates) {
+            if (StringUtils.isNotBlank(candidate)) {
+                return candidate.trim();
+            }
+        }
+        return "";
+    }
+
+    private static String firstNonNull(String... candidates) {
+        for (String candidate : candidates) {
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static int parseIntSetting(String envValue, String propValue, int defaultValue) {
+        String raw = firstNonBlank(envValue, propValue);
+        if (StringUtils.isBlank(raw)) {
+            return defaultValue;
+        }
+        return Integer.parseInt(raw);
+    }
+
+    private static long parseLongSetting(String envValue, String propValue, long defaultValue) {
+        String raw = firstNonBlank(envValue, propValue);
+        if (StringUtils.isBlank(raw)) {
+            return defaultValue;
+        }
+        return Long.parseLong(raw);
     }
 
     /**

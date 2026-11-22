@@ -1,0 +1,15 @@
+.git
+.gitignore
+.github
+.idea
+*.iml
+nbproject
+nb-configuration.xml
+target
+logs
+*.log
+docs
+scripts
+*.md
+.DS_Store
+Thumbs.db
