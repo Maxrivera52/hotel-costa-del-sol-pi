@@ -14,6 +14,8 @@ public class UsuarioDTO implements Serializable {
     private String nombreCompleto;
     private String email;
     private String telefono;
+    private String documentoTipo = "DNI";
+    private String documentoNumero;
     private String estado;
 
     public UsuarioDTO() {}
@@ -47,6 +49,10 @@ public class UsuarioDTO implements Serializable {
     public void setEmail(String email) { this.email = email; }
     public String getTelefono() { return telefono; }
     public void setTelefono(String telefono) { this.telefono = telefono; }
+    public String getDocumentoTipo() { return documentoTipo; }
+    public void setDocumentoTipo(String documentoTipo) { this.documentoTipo = documentoTipo; }
+    public String getDocumentoNumero() { return documentoNumero; }
+    public void setDocumentoNumero(String documentoNumero) { this.documentoNumero = documentoNumero; }
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
 }

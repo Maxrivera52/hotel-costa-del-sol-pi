@@ -2,6 +2,8 @@ package com.utp.hotelcostadelsol.service;
 
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableMap;
+import com.utp.hotelcostadelsol.config.DatabaseConfig;
+import com.utp.hotelcostadelsol.config.TransactionRunner;
 import com.utp.hotelcostadelsol.dao.AuditoriaDAO;
 import com.utp.hotelcostadelsol.dao.HabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
@@ -12,6 +14,7 @@ import com.utp.hotelcostadelsol.dao.ReservaDAO;
 import com.utp.hotelcostadelsol.dao.TipoHabitacionDAO;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.CotizacionDTO;
+import com.utp.hotelcostadelsol.model.dto.DisponibilidadDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
@@ -23,14 +26,17 @@ import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Servicio de negocio que orquesta la cotizacion dinamica y el ciclo de vida de reservas.
- * Utiliza Google Guava (Preconditions, ImmutableMap), Apache Commons Lang3 (RandomStringUtils, StringUtils)
- * y Logback (SLF4J) bajo principios de arquitectura SOLID.
+ * Servicio de negocio que orquesta la cotizacion dinamica, consulta de disponibilidad,
+ * validacion de solapamientos/capacidad e idempotencia del ciclo de vida de reservas.
  */
 public class ReservaService {
 
@@ -40,27 +46,29 @@ public class ReservaService {
     private final ITipoHabitacionDAO tipoHabitacionDAO;
     private final IHabitacionDAO habitacionDAO;
     private final IAuditoriaDAO auditoriaDAO;
+    private final TransactionRunner transactionRunner;
 
     public ReservaService() {
-        this(new ReservaDAO(), new TipoHabitacionDAO(), new HabitacionDAO(), new AuditoriaDAO());
+        this(new ReservaDAO(), new TipoHabitacionDAO(), new HabitacionDAO(), new AuditoriaDAO(), DatabaseConfig::executeInTransaction);
     }
 
     public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
                           IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO) {
+        this(reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO, TransactionRunner::directExecute);
+    }
+
+    public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
+                          IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO,
+                          TransactionRunner transactionRunner) {
         this.reservaDAO = Preconditions.checkNotNull(reservaDAO, "IReservaDAO requerido");
         this.tipoHabitacionDAO = Preconditions.checkNotNull(tipoHabitacionDAO, "ITipoHabitacionDAO requerido");
         this.habitacionDAO = Preconditions.checkNotNull(habitacionDAO, "IHabitacionDAO requerido");
         this.auditoriaDAO = Preconditions.checkNotNull(auditoriaDAO, "IAuditoriaDAO requerido");
+        this.transactionRunner = Preconditions.checkNotNull(transactionRunner, "TransactionRunner requerido");
     }
 
     /**
-     * Calcula la cotizacion de alojamiento y servicios adicionales validando rangos de fechas con Google Guava.
-     *
-     * @param idTipoHabitacion   ID de categoria de habitacion
-     * @param checkin            fecha de entrada
-     * @param checkout           fecha de salida
-     * @param cargoServiciosExtra monto opcional de servicios adicionales
-     * @return CotizacionDTO con el desglose financiero
+     * Calcula la cotizacion de alojamiento y servicios adicionales validando rangos de fechas.
      */
     public CotizacionDTO calcularCotizacion(int idTipoHabitacion, LocalDate checkin, LocalDate checkout,
                                             BigDecimal cargoServiciosExtra) {
@@ -81,69 +89,149 @@ public class ReservaService {
     }
 
     /**
-     * Registra una nueva reserva generando un codigo alfanumerico unico con Apache Commons RandomStringUtils.
-     *
-     * @param reserva DTO de la reserva a persistir
-     * @return ReservaDTO persistida con su codigo e ID
+     * Consulta habitaciones disponibles para un rango de fechas y numero de huespedes (CU04 / RF05).
+     */
+    public List<DisponibilidadDTO> consultarDisponibilidad(LocalDate checkin, LocalDate checkout, int huespedes) {
+        validarFechasNoPasadas(checkin, checkout);
+        Preconditions.checkArgument(huespedes >= 1, "La cantidad de huespedes debe ser al menos 1.");
+
+        long noches = ChronoUnit.DAYS.between(checkin, checkout);
+        List<TipoHabitacionDTO> tiposCompatibles = tipoHabitacionDAO.findAll().stream()
+                .filter(t -> t.isActivo() && t.getCapacidadMaxima() >= huespedes)
+                .collect(Collectors.toList());
+
+        if (tiposCompatibles.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Integer> habitacionesOcupadas = new HashSet<>(reservaDAO.findHabitacionesOcupadasEnRango(checkin, checkout));
+        List<HabitacionDTO> todasHabitaciones = habitacionDAO.findAll();
+        List<DisponibilidadDTO> disponibles = new ArrayList<>();
+
+        for (TipoHabitacionDTO tipo : tiposCompatibles) {
+            List<HabitacionDTO> operativasTipo = todasHabitaciones.stream()
+                    .filter(h -> h.getIdTipo() == tipo.getIdTipo()
+                            && !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado()))
+                    .collect(Collectors.toList());
+
+            int solapadasTipo = reservaDAO.contarReservasSolapadasPorTipo(tipo.getIdTipo(), checkin, checkout, null);
+            int cupoLibre = operativasTipo.size() - solapadasTipo;
+            if (cupoLibre <= 0) {
+                continue;
+            }
+
+            List<HabitacionDTO> libresFisicas = operativasTipo.stream()
+                    .filter(h -> !habitacionesOcupadas.contains(h.getIdHabitacion()))
+                    .limit(cupoLibre)
+                    .collect(Collectors.toList());
+
+            for (HabitacionDTO hab : libresFisicas) {
+                BigDecimal precioNoche = (hab.getPrecioPorNoche() != null && hab.getPrecioPorNoche().compareTo(BigDecimal.ZERO) > 0)
+                        ? hab.getPrecioPorNoche()
+                        : tipo.getPrecioBaseNoche();
+                BigDecimal total = precioNoche.multiply(BigDecimal.valueOf(noches));
+                disponibles.add(new DisponibilidadDTO(
+                        hab.getIdHabitacion(),
+                        hab.getNumero(),
+                        hab.getPiso(),
+                        tipo.getIdTipo(),
+                        tipo.getNombre(),
+                        tipo.getDescripcion(),
+                        tipo.getCapacidadMaxima(),
+                        precioNoche,
+                        noches,
+                        total,
+                        tipo.getImagenUrl()
+                ));
+            }
+        }
+        return disponibles;
+    }
+
+    /**
+     * Registra una nueva reserva dentro de una transaccion atomica, validando fechas,
+     * capacidad maxima, disponibilidad sin solapamientos e idempotencia (CU05 / RF06 / RN01-RN03).
      */
     public ReservaDTO crearReserva(ReservaDTO reserva) {
         Preconditions.checkNotNull(reserva, "La reserva no puede ser nula");
-        validarFechas(reserva.getFechaCheckin(), reserva.getFechaCheckout());
+        validarFechasNoPasadas(reserva.getFechaCheckin(), reserva.getFechaCheckout());
         Preconditions.checkArgument(reserva.getNumeroHuespedes() != null && reserva.getNumeroHuespedes() >= 1,
                 "El numero de huespedes debe ser al menos 1");
         Preconditions.checkArgument(reserva.getIdTipoHabitacion() != null && reserva.getIdTipoHabitacion() > 0,
                 "Debe seleccionar un tipo de habitacion valido");
 
-        CotizacionDTO cot = calcularCotizacion(
-                reserva.getIdTipoHabitacion(),
-                reserva.getFechaCheckin(),
-                reserva.getFechaCheckout(),
-                reserva.getPrecioServiciosExtra()
-        );
+        return transactionRunner.execute(() -> {
+            if (StringUtils.isNotBlank(reserva.getClaveIdempotencia())) {
+                Optional<ReservaDTO> existente = reservaDAO.findByClaveIdempotencia(reserva.getClaveIdempotencia());
+                if (existente.isPresent()) {
+                    LOGGER.info("Reintento idempotente detectado; retornando reserva existente {}", existente.get().getCodigoReserva());
+                    return existente.get();
+                }
+            }
 
-        reserva.setNombreTipoHabitacion(cot.getNombreTipoHabitacion());
-        reserva.setPrecioAlojamiento(cot.getSubtotalAlojamiento());
-        reserva.setPrecioServiciosExtra(cot.getCargoServiciosExtra());
-        reserva.setMontoTotal(cot.getMontoTotal());
+            TipoHabitacionDTO tipo = tipoHabitacionDAO.findById(reserva.getIdTipoHabitacion())
+                    .orElseThrow(() -> new IllegalArgumentException("Tipo de habitacion no encontrado con ID: " + reserva.getIdTipoHabitacion()));
 
-        if (reserva.getIdHabitacion() != null && reserva.getIdHabitacion() > 0) {
-            Optional<HabitacionDTO> optHab = habitacionDAO.findById(reserva.getIdHabitacion());
-            if (optHab.isPresent()) {
-                HabitacionDTO hab = optHab.get();
+            Preconditions.checkArgument(reserva.getNumeroHuespedes() <= tipo.getCapacidadMaxima(),
+                    "La cantidad de huéspedes excede la capacidad máxima de la categoría seleccionada (" + tipo.getCapacidadMaxima() + ").");
+
+            if (reserva.getIdHabitacion() != null && reserva.getIdHabitacion() > 0) {
+                HabitacionDTO hab = habitacionDAO.findById(reserva.getIdHabitacion())
+                        .orElseThrow(() -> new IllegalArgumentException("La habitación seleccionada no existe."));
                 Preconditions.checkState(!"MANTENIMIENTO".equalsIgnoreCase(hab.getEstado()),
                         "La habitacion seleccionada se encuentra en mantenimiento");
+                if (reservaDAO.existeSolapamientoHabitacion(reserva.getIdHabitacion(),
+                        reserva.getFechaCheckin(), reserva.getFechaCheckout(), null)) {
+                    throw new IllegalStateException("Conflicto de fechas: la habitación seleccionada ya se encuentra reservada en ese rango.");
+                }
                 reserva.setNumeroHabitacion(hab.getNumero());
+            } else {
+                List<HabitacionDTO> operativas = habitacionDAO.findByFiltro("", reserva.getIdTipoHabitacion()).stream()
+                        .filter(h -> !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado()))
+                        .collect(Collectors.toList());
+                int solapadas = reservaDAO.contarReservasSolapadasPorTipo(
+                        reserva.getIdTipoHabitacion(), reserva.getFechaCheckin(), reserva.getFechaCheckout(), null);
+                if (operativas.isEmpty() || solapadas >= operativas.size()) {
+                    throw new IllegalStateException("No hay habitaciones disponibles para esta categoría en las fechas seleccionadas.");
+                }
             }
-        }
 
-        // Uso de Apache Commons Lang3 RandomStringUtils para generar codigo unico WYN-2026-XXXXXX
-        if (StringUtils.isBlank(reserva.getCodigoReserva())) {
-            String sufijo = RandomStringUtils.randomAlphanumeric(6).toUpperCase();
-            reserva.setCodigoReserva("WYN-2026-" + sufijo);
-        }
+            CotizacionDTO cot = calcularCotizacion(
+                    reserva.getIdTipoHabitacion(),
+                    reserva.getFechaCheckin(),
+                    reserva.getFechaCheckout(),
+                    reserva.getPrecioServiciosExtra()
+            );
 
-        reserva.setNombreCliente(StringUtils.defaultIfBlank(reserva.getNombreCliente(), "Huesped Registrado"));
-        reserva.setEstado(StringUtils.defaultIfBlank(reserva.getEstado(), "PENDIENTE"));
-        reserva.setOrigen(StringUtils.defaultIfBlank(reserva.getOrigen(), "WEB"));
+            reserva.setNombreTipoHabitacion(cot.getNombreTipoHabitacion());
+            reserva.setPrecioAlojamiento(cot.getSubtotalAlojamiento());
+            reserva.setPrecioServiciosExtra(cot.getCargoServiciosExtra());
+            reserva.setMontoTotal(cot.getMontoTotal());
 
-        ReservaDTO guardada = reservaDAO.save(reserva);
+            if (StringUtils.isBlank(reserva.getCodigoReserva())) {
+                String sufijo = RandomStringUtils.randomAlphanumeric(6).toUpperCase();
+                reserva.setCodigoReserva("WYN-2026-" + sufijo);
+            }
 
-        AuditoriaDTO audit = new AuditoriaDTO();
-        audit.setIdUsuario(guardada.getIdCliente());
-        audit.setModulo("RESERVAS");
-        audit.setAccion("CREAR_RESERVA");
-        audit.setDescripcion("Reserva " + guardada.getCodigoReserva() + " registrada por S/ " + guardada.getMontoTotal());
-        auditoriaDAO.registrarEvento(audit);
+            reserva.setNombreCliente(StringUtils.defaultIfBlank(reserva.getNombreCliente(), "Huesped Registrado"));
+            reserva.setEstado(StringUtils.defaultIfBlank(reserva.getEstado(), "PENDIENTE"));
+            reserva.setOrigen(StringUtils.defaultIfBlank(reserva.getOrigen(), "WEB"));
 
-        return guardada;
+            ReservaDTO guardada = reservaDAO.save(reserva);
+
+            AuditoriaDTO audit = new AuditoriaDTO();
+            audit.setIdUsuario(guardada.getIdCliente());
+            audit.setModulo("RESERVAS");
+            audit.setAccion("CREAR_RESERVA");
+            audit.setDescripcion("Reserva " + guardada.getCodigoReserva() + " registrada por S/ " + guardada.getMontoTotal());
+            auditoriaDAO.registrarEvento(audit);
+
+            return guardada;
+        });
     }
 
     /**
      * Cancela una reserva activa y registra el evento en auditoria.
-     *
-     * @param idReserva ID de la reserva
-     * @param idUsuario ID del usuario que solicita la cancelacion
-     * @return true si fue cancelada exitosamente
      */
     public boolean cancelarReserva(int idReserva, int idUsuario) {
         Optional<ReservaDTO> opt = reservaDAO.findById(idReserva);
@@ -151,7 +239,8 @@ public class ReservaService {
             return false;
         }
         ReservaDTO r = opt.get();
-        if ("CANCELADA".equalsIgnoreCase(r.getEstado()) || "FINALIZADA".equalsIgnoreCase(r.getEstado())) {
+        if ("CANCELADA".equalsIgnoreCase(r.getEstado()) || "FINALIZADA".equalsIgnoreCase(r.getEstado())
+                || "CHECK_IN".equalsIgnoreCase(r.getEstado())) {
             LOGGER.warn("La reserva {} no puede cancelarse porque esta en estado {}", r.getCodigoReserva(), r.getEstado());
             return false;
         }
@@ -212,5 +301,11 @@ public class ReservaService {
         Preconditions.checkNotNull(checkout, "La fecha de check-out es obligatoria");
         Preconditions.checkArgument(checkout.isAfter(checkin),
                 "La fecha de check-out debe ser posterior a la fecha de check-in");
+    }
+
+    private void validarFechasNoPasadas(LocalDate checkin, LocalDate checkout) {
+        validarFechas(checkin, checkout);
+        Preconditions.checkArgument(!checkin.isBefore(LocalDate.now()),
+                "La fecha de check-in no puede ser anterior a hoy.");
     }
 }

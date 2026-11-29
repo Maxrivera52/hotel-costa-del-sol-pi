@@ -15,10 +15,10 @@
                     </span>
                 </div>
                 <h2 class="fw-bold mb-1 text-dark">
-                    <i class="bi bi-key-fill text-warning me-2"></i> Operaciones de Recepción: Check-in, Check-out, Pagos y Auditoría
+                    <i class="bi bi-key-fill text-warning me-2"></i> Operaciones de Recepción: Pagos, Check-in, Check-out y Auditoría
                 </h2>
                 <p class="text-muted mb-0">
-                    Control de estancias presenciales, validación de comprobantes de pago y bitácora de auditoría trazada con <strong>Logback (SLF4J)</strong>.
+                    Control transaccional de estancias presenciales, huéspedes acompañantes, validación de pagos con saldo y bitácora con <strong>Logback (SLF4J)</strong>.
                 </p>
             </div>
 
@@ -35,11 +35,11 @@
                         <div class="card-body">
                             <h:form id="formPago">
                                 <div class="mb-2">
-                                    <label class="form-label small fw-semibold">Reserva:</label>
+                                    <label class="form-label small fw-semibold">Reserva (Total / Saldo):</label>
                                     <h:selectOneMenu value="#{recepcionBean.idReservaPago}" styleClass="form-select form-select-sm">
                                         <f:selectItems value="#{recepcionBean.reservasPendientesPago}" var="r"
                                                        itemValue="#{r.idReserva}"
-                                                       itemLabel="#{r.codigoReserva} - #{r.nombreCliente} (S/ #{r.montoTotal})"/>
+                                                       itemLabel="#{r.codigoReserva} - #{r.nombreCliente} (Saldo: S/ #{r.saldoPendiente})"/>
                                     </h:selectOneMenu>
                                 </div>
                                 <div class="row g-2 mb-2">
@@ -58,7 +58,7 @@
                                     </div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label small fw-semibold">N° Operación / Voucher:</label>
+                                    <label class="form-label small fw-semibold">N° Operación / Voucher (Único):</label>
                                     <h:inputText value="#{recepcionBean.numeroOperacion}" styleClass="form-control form-control-sm"/>
                                 </div>
                                 <h:commandButton value="Verificar y Confirmar Pago"
@@ -82,7 +82,7 @@
                                     <h:selectOneMenu value="#{recepcionBean.idReservaCheckin}" styleClass="form-select form-select-sm">
                                         <f:selectItems value="#{recepcionBean.reservasParaCheckin}" var="rc"
                                                        itemValue="#{rc.idReserva}"
-                                                       itemLabel="#{rc.codigoReserva} - #{rc.nombreCliente}"/>
+                                                       itemLabel="#{rc.codigoReserva} - #{rc.nombreCliente} (#{rc.numeroHuespedes} huésp.)"/>
                                     </h:selectOneMenu>
                                 </div>
                                 <div class="mb-2">
@@ -93,10 +93,49 @@
                                                        itemLabel="Hab. #{hd.numero} (#{hd.tipoNombre})"/>
                                     </h:selectOneMenu>
                                 </div>
-                                <div class="mb-3">
+                                <div class="mb-2">
                                     <label class="form-label small fw-semibold">Tarjeta / Llave RFID Asignada:</label>
                                     <h:inputText value="#{recepcionBean.llaveAsignada}" styleClass="form-control form-control-sm"/>
                                 </div>
+
+                                <!-- Registro opcional de acompañantes (RI04) -->
+                                <div class="border rounded p-2 mb-2 bg-light">
+                                    <div class="small fw-bold text-secondary mb-1">Acompañantes (Opcional):</div>
+                                    <div class="row g-1 mb-1">
+                                        <div class="col-12">
+                                            <h:inputText value="#{recepcionBean.acompananteNombre}" styleClass="form-control form-control-sm"
+                                                         />
+                                            <small class="text-muted">Nombre completo</small>
+                                        </div>
+                                        <div class="col-4">
+                                            <h:selectOneMenu value="#{recepcionBean.acompananteDocTipo}" styleClass="form-select form-select-sm">
+                                                <f:selectItem itemValue="DNI" itemLabel="DNI"/>
+                                                <f:selectItem itemValue="CE" itemLabel="CE"/>
+                                                <f:selectItem itemValue="PASAPORTE" itemLabel="PAS"/>
+                                            </h:selectOneMenu>
+                                        </div>
+                                        <div class="col-5">
+                                            <h:inputText value="#{recepcionBean.acompananteDocNumero}" styleClass="form-control form-control-sm"/>
+                                        </div>
+                                        <div class="col-3">
+                                            <h:commandButton value="+Add" action="#{recepcionBean.agregarAcompanante}"
+                                                             styleClass="btn btn-outline-primary btn-sm w-100"/>
+                                        </div>
+                                    </div>
+                                    <h:panelGroup rendered="#{not empty recepcionBean.acompanantesDraft}">
+                                        <ul class="list-unstyled mb-0 small">
+                                            <ui:repeat value="#{recepcionBean.acompanantesDraft}" var="ac">
+                                                <li class="d-flex justify-content-between align-items-center py-1 border-top">
+                                                    <span>#{ac.nombreCompleto} (#{ac.documentoTipo}: #{ac.documentoNumero})</span>
+                                                    <h:commandLink action="#{recepcionBean.eliminarAcompanante(ac)}" styleClass="text-danger text-decoration-none ms-2">
+                                                        <i class="bi bi-x-circle"></i>
+                                                    </h:commandLink>
+                                                </li>
+                                            </ui:repeat>
+                                        </ul>
+                                    </h:panelGroup>
+                                </div>
+
                                 <h:commandButton value="Ejecutar Check-in y Entregar Llave"
                                                  action="#{recepcionBean.procesarCheckin}"
                                                  styleClass="btn btn-primary btn-sm w-100 fw-bold"/>
@@ -118,7 +157,7 @@
                                     <h:selectOneMenu value="#{recepcionBean.idReservaCheckout}" styleClass="form-select form-select-sm">
                                         <f:selectItems value="#{recepcionBean.reservasEnCheckin}" var="ro"
                                                        itemValue="#{ro.idReserva}"
-                                                       itemLabel="#{ro.codigoReserva} - Hab. #{ro.numeroHabitacion} (#{ro.nombreCliente})"/>
+                                                       itemLabel="#{ro.codigoReserva} - Hab. #{ro.numeroHabitacion} (Saldo: S/ #{ro.saldoPendiente})"/>
                                     </h:selectOneMenu>
                                 </div>
                                 <div class="mb-2">
@@ -154,8 +193,9 @@
                                         <span class="fw-bold text-primary">#{est.codigoReserva}</span>
                                     </h:column>
                                     <h:column>
-                                        <f:facet name="header">Huésped</f:facet>
-                                        #{est.nombreHuesped}
+                                        <f:facet name="header">Huéspedes</f:facet>
+                                        <div class="fw-semibold">#{est.nombreHuesped}</div>
+                                        <small class="text-muted">#{recepcionBean.obtenerResumenHuespedes(est.idReserva)}</small>
                                     </h:column>
                                     <h:column>
                                         <f:facet name="header">Hab. / Llave</f:facet>

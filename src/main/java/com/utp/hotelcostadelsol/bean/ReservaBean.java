@@ -1,6 +1,7 @@
 package com.utp.hotelcostadelsol.bean;
 
 import com.utp.hotelcostadelsol.model.dto.CotizacionDTO;
+import com.utp.hotelcostadelsol.model.dto.DisponibilidadDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
@@ -9,6 +10,7 @@ import com.utp.hotelcostadelsol.security.Rol;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
 import com.utp.hotelcostadelsol.service.IReporteExportService;
+import com.utp.hotelcostadelsol.service.RecepcionService;
 import com.utp.hotelcostadelsol.service.ReservaService;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
@@ -24,14 +26,15 @@ import java.io.OutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Managed Bean (@ViewScoped) para el modulo de Reservas, Cotizacion Dinamica
- * y Exportacion de Reportes Excel con Apache POI (Proyecto Integrador),
- * diferenciando entre la vista personal del Cliente (ROLE_CLIENTE) y el Padron General (Admin/Recepcion).
+ * Managed Bean (@ViewScoped) para el modulo de Reservas, Buscador de Disponibilidad,
+ * Cotizacion Dinamica y Exportacion de Reportes Excel con Apache POI.
  */
 @Named("reservaBean")
 @ViewScoped
@@ -42,6 +45,13 @@ public class ReservaBean implements Serializable {
     private List<ReservaDTO> listaReservas;
     private List<TipoHabitacionDTO> listaTipos;
     private List<HabitacionDTO> habitacionesDisponibles;
+
+    // Buscador de disponibilidad (CU04 / RF05)
+    private String busquedaCheckinStr;
+    private String busquedaCheckoutStr;
+    private Integer busquedaHuespedes = 1;
+    private List<DisponibilidadDTO> resultadosDisponibilidad = new ArrayList<>();
+    private boolean busquedaEjecutada = false;
 
     private String filtroEstado = "";
     private ReservaDTO nuevaReserva;
@@ -57,16 +67,21 @@ public class ReservaBean implements Serializable {
 
     private final ReservaService reservaService = new ReservaService();
     private final HabitacionService habitacionService = new HabitacionService();
+    private final RecepcionService recepcionService = new RecepcionService();
     private final IReporteExportService exportService = new ExcelExportService();
 
     @PostConstruct
     public void init() {
+        this.busquedaCheckinStr = LocalDate.now().plusDays(1).toString();
+        this.busquedaCheckoutStr = LocalDate.now().plusDays(3).toString();
+        this.busquedaHuespedes = 1;
         reiniciarFormulario();
         cargarDatos();
     }
 
     private void reiniciarFormulario() {
         this.nuevaReserva = new ReservaDTO();
+        this.nuevaReserva.setClaveIdempotencia(UUID.randomUUID().toString());
         UsuarioDTO sesion = obtenerUsuarioSesion();
         if (sesion != null && esRolCliente(sesion)) {
             this.nuevaReserva.setIdCliente(sesion.getIdUsuario());
@@ -80,6 +95,7 @@ public class ReservaBean implements Serializable {
         this.nuevaReserva.setIdTipoHabitacion(2);
         this.nuevaReserva.setNumeroHuespedes(2);
         this.nuevaReserva.setPrecioServiciosExtra(BigDecimal.ZERO);
+        this.nuevaReserva.setSolicitaFactura(Boolean.FALSE);
         this.fechaCheckinStr = LocalDate.now().plusDays(1).toString();
         this.fechaCheckoutStr = LocalDate.now().plusDays(3).toString();
         this.cotizacionActual = null;
@@ -90,13 +106,22 @@ public class ReservaBean implements Serializable {
         UsuarioDTO sesion = obtenerUsuarioSesion();
         if (sesion != null && esRolCliente(sesion)) {
             int idCliente = sesion.getIdUsuario();
-            String nombre = sesion.getNombreCompleto();
             this.listaReservas = base.stream()
-                    .filter(r -> r.getIdCliente() == idCliente
-                            || (nombre != null && StringUtils.equalsIgnoreCase(nombre, r.getNombreCliente())))
+                    .filter(r -> r.getIdCliente() != null && r.getIdCliente() == idCliente)
                     .collect(Collectors.toList());
         } else {
             this.listaReservas = base;
+        }
+
+        for (ReservaDTO r : this.listaReservas) {
+            if (r.getIdReserva() != null) {
+                try {
+                    r.setMontoPagado(recepcionService.obtenerTotalPagado(r.getIdReserva()));
+                    r.setSaldoPendiente(recepcionService.calcularSaldoPendiente(r.getIdReserva()));
+                } catch (Exception ex) {
+                    LOGGER.debug("No se pudo calcular saldo para reserva {}: {}", r.getIdReserva(), ex.getMessage());
+                }
+            }
         }
 
         this.listaTipos = habitacionService.listarTipos();
@@ -108,6 +133,49 @@ public class ReservaBean implements Serializable {
         this.confirmadas = stats.getOrDefault("CONFIRMADA", 0);
         this.enCheckin = stats.getOrDefault("CHECK_IN", 0);
         this.ingresosTotales = reservaService.obtenerTotalIngresosActivos();
+    }
+
+    public void buscarDisponibilidad() {
+        try {
+            LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(busquedaCheckinStr));
+            LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(busquedaCheckoutStr));
+            int huesp = busquedaHuespedes != null ? busquedaHuespedes : 1;
+            this.resultadosDisponibilidad = reservaService.consultarDisponibilidad(ci, co, huesp);
+            this.busquedaEjecutada = true;
+
+            FacesContext fc = FacesContext.getCurrentInstance();
+            if (fc != null) {
+                fc.addMessage(null, new FacesMessage(
+                        resultadosDisponibilidad.isEmpty() ? FacesMessage.SEVERITY_WARN : FacesMessage.SEVERITY_INFO,
+                        "Consulta de Disponibilidad",
+                        resultadosDisponibilidad.isEmpty()
+                                ? "No se encontraron habitaciones disponibles para las fechas y huéspedes indicados."
+                                : "Se encontraron " + resultadosDisponibilidad.size() + " opción(es) disponible(s)."
+                ));
+            }
+        } catch (Exception e) {
+            this.resultadosDisponibilidad = new ArrayList<>();
+            this.busquedaEjecutada = true;
+            FacesContext fc = FacesContext.getCurrentInstance();
+            if (fc != null) {
+                fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Búsqueda", e.getMessage()));
+            }
+        }
+    }
+
+    public void seleccionarDisponible(DisponibilidadDTO item) {
+        if (item == null) {
+            return;
+        }
+        this.fechaCheckinStr = this.busquedaCheckinStr;
+        this.fechaCheckoutStr = this.busquedaCheckoutStr;
+        this.nuevaReserva.setIdTipoHabitacion(item.getIdTipo());
+        this.nuevaReserva.setNumeroHuespedes(this.busquedaHuespedes != null ? this.busquedaHuespedes : 1);
+        UsuarioDTO sesion = obtenerUsuarioSesion();
+        if (sesion == null || !esRolCliente(sesion)) {
+            this.nuevaReserva.setIdHabitacion(item.getIdHabitacion());
+        }
+        cotizar();
     }
 
     public void cotizar() {
@@ -128,7 +196,7 @@ public class ReservaBean implements Serializable {
         } catch (Exception e) {
             FacesContext fc = FacesContext.getCurrentInstance();
             if (fc != null) {
-                fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Validación Guava", e.getMessage()));
+                fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Validación", e.getMessage()));
             }
         }
     }
@@ -154,7 +222,7 @@ public class ReservaBean implements Serializable {
                 fc.addMessage(null, new FacesMessage(
                         FacesMessage.SEVERITY_INFO,
                         "Reserva Registrada",
-                        "Código generado (Apache Commons): " + creada.getCodigoReserva() + " por S/ " + creada.getMontoTotal()
+                        "Código generado: " + creada.getCodigoReserva() + " por S/ " + creada.getMontoTotal()
                 ));
             }
 
@@ -172,7 +240,7 @@ public class ReservaBean implements Serializable {
     public void cancelar(ReservaDTO reserva) {
         UsuarioDTO sesion = obtenerUsuarioSesion();
         int idActor = sesion != null ? sesion.getIdUsuario() : 1;
-        if (sesion != null && esRolCliente(sesion) && reserva.getIdCliente() != sesion.getIdUsuario()) {
+        if (sesion != null && esRolCliente(sesion) && (reserva.getIdCliente() == null || reserva.getIdCliente() != sesion.getIdUsuario())) {
             FacesContext fc = FacesContext.getCurrentInstance();
             if (fc != null) {
                 fc.addMessage(null, new FacesMessage(
@@ -206,9 +274,6 @@ public class ReservaBean implements Serializable {
         cargarDatos();
     }
 
-    /**
-     * Exporta el reporte consolidado de reservas a un archivo Excel (.xlsx) con Apache POI.
-     */
     public void exportarExcel() {
         UsuarioDTO sesion = obtenerUsuarioSesion();
         if (sesion != null && esRolCliente(sesion)) {
@@ -269,6 +334,14 @@ public class ReservaBean implements Serializable {
     public List<ReservaDTO> getListaReservas() { return listaReservas; }
     public List<TipoHabitacionDTO> getListaTipos() { return listaTipos; }
     public List<HabitacionDTO> getHabitacionesDisponibles() { return habitacionesDisponibles; }
+    public String getBusquedaCheckinStr() { return busquedaCheckinStr; }
+    public void setBusquedaCheckinStr(String busquedaCheckinStr) { this.busquedaCheckinStr = busquedaCheckinStr; }
+    public String getBusquedaCheckoutStr() { return busquedaCheckoutStr; }
+    public void setBusquedaCheckoutStr(String busquedaCheckoutStr) { this.busquedaCheckoutStr = busquedaCheckoutStr; }
+    public Integer getBusquedaHuespedes() { return busquedaHuespedes; }
+    public void setBusquedaHuespedes(Integer busquedaHuespedes) { this.busquedaHuespedes = busquedaHuespedes; }
+    public List<DisponibilidadDTO> getResultadosDisponibilidad() { return resultadosDisponibilidad; }
+    public boolean isBusquedaEjecutada() { return busquedaEjecutada; }
     public String getFiltroEstado() { return filtroEstado; }
     public void setFiltroEstado(String filtroEstado) { this.filtroEstado = filtroEstado; }
     public ReservaDTO getNuevaReserva() { return nuevaReserva; }

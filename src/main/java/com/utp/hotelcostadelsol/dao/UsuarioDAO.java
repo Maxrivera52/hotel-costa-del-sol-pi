@@ -1,8 +1,10 @@
 package com.utp.hotelcostadelsol.dao;
 
+import com.google.common.base.Preconditions;
 import com.utp.hotelcostadelsol.config.DatabaseConfig;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.PasswordEncoder;
+import com.utp.hotelcostadelsol.security.Rol;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,72 +13,328 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.HashMap;
-import java.util.Map;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
- * DAO para autenticacion y consulta de usuarios con soporte BCrypt, Apache Commons y Logback.
+ * DAO para autenticacion, registro de clientes y actualizacion de perfil con BCrypt.
  */
-public class UsuarioDAO {
+public class UsuarioDAO implements IUsuarioDAO {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UsuarioDAO.class);
-    private static final Map<String, UsuarioDTO> MOCK_USERS = new HashMap<>();
+    private static final List<UsuarioDTO> MOCK_USERS = new ArrayList<>();
 
     static {
-        MOCK_USERS.put("admin", new UsuarioDTO(1, 1, "ROLE_ADMIN", "Administrador General", "admin", "Max Rivera Morán", "maxrivera938@gmail.com", "ACTIVO"));
-        MOCK_USERS.put("recepcion", new UsuarioDTO(2, 2, "ROLE_RECEPCION", "Recepcionista", "recepcion", "Miguel Ángel Suárez", "miguelperdom543@gmail.com", "ACTIVO"));
-        MOCK_USERS.put("cliente", new UsuarioDTO(3, 3, "ROLE_CLIENTE", "Cliente Huésped", "cliente", "Joel Cori Alarcón", "joelcori1996@gmail.com", "ACTIVO"));
-        MOCK_USERS.put("piero", new UsuarioDTO(4, 3, "ROLE_CLIENTE", "Cliente Huésped", "piero", "Piero", "piero_123aqp@hotmail.com", "ACTIVO"));
+        MOCK_USERS.add(createMockUser(1, Rol.ROLE_ADMIN, "admin",
+                "$2a$12$lbJ4rIsfdo7x4DvPQvKRtuPcAf4xUwbQCy.MRHCVH9Lpb3UjBYnzu",
+                "Max Rivera Moran", "maxrivera938@gmail.com", "987654321", "DNI", "70112233"));
+        MOCK_USERS.add(createMockUser(2, Rol.ROLE_RECEPCION, "recepcion",
+                "$2a$12$IzaoiZyWJSkwjKrfsH7h.u5ljPnAPJVVmqrSNyIUDyZQG/rWDCdUi",
+                "Miguel Angel Suarez", "miguelperdom543@gmail.com", "987654322", "DNI", "70223344"));
+        MOCK_USERS.add(createMockUser(3, Rol.ROLE_CLIENTE, "cliente",
+                "$2a$12$LCVwpwOsLhVFDkt1IpyAhOZ34FsB9BDFxqJ4nwwxRAWlzmD6Cmc5y",
+                "Joel Cori Alarcon", "joelcori1996@gmail.com", "987654323", "DNI", "70334455"));
+        MOCK_USERS.add(createMockUser(4, Rol.ROLE_CLIENTE, "piero",
+                "$2a$12$2LEtn59gvfQI.0MTevJflur/7FcG3Rc0XZ7aXtmEAmRWni7/11AvC",
+                "Piero", "piero_123aqp@hotmail.com", "987654324", "DNI", "70445566"));
     }
 
-    public Optional<UsuarioDTO> validarCredenciales(String username, String plainPassword) {
-        if (StringUtils.isAnyBlank(username, plainPassword)) {
+    private static UsuarioDTO createMockUser(int id, Rol rol, String username, String hash,
+                                             String nombre, String email, String telefono,
+                                             String docTipo, String docNum) {
+        UsuarioDTO u = new UsuarioDTO(id, rol.getIdRol(), rol.getCodigo(), rol.getNombre(), username, nombre, email, "ACTIVO");
+        u.setPasswordHash(hash);
+        u.setTelefono(telefono);
+        u.setDocumentoTipo(docTipo);
+        u.setDocumentoNumero(docNum);
+        return u;
+    }
+
+    @Override
+    public Optional<UsuarioDTO> validarCredenciales(String identificador, String plainPassword) {
+        if (StringUtils.isAnyBlank(identificador, plainPassword)) {
             return Optional.empty();
         }
-        String cleanUser = StringUtils.trimToEmpty(username);
+        String cleanId = StringUtils.trimToEmpty(identificador);
 
         if (!DatabaseConfig.isDbAvailable()) {
-            if (MOCK_USERS.containsKey(cleanUser) && (plainPassword.contains("123") || plainPassword.equals("admin") || plainPassword.equals("admin123"))) {
-                LOGGER.info("Autenticacion exitosa en modo resiliente para usuario: {}", cleanUser);
-                return Optional.of(MOCK_USERS.get(cleanUser));
+            for (UsuarioDTO u : MOCK_USERS) {
+                boolean matchId = StringUtils.equalsIgnoreCase(u.getUsername(), cleanId)
+                        || StringUtils.equalsIgnoreCase(u.getEmail(), cleanId);
+                if (matchId && "ACTIVO".equalsIgnoreCase(u.getEstado())
+                        && PasswordEncoder.verifyPassword(plainPassword, u.getPasswordHash())) {
+                    LOGGER.info("Autenticacion exitosa en modo resiliente para usuario: {}", u.getUsername());
+                    return Optional.of(copyUser(u));
+                }
             }
-            LOGGER.warn("Intento fallido de autenticacion para usuario: {}", cleanUser);
+            LOGGER.warn("Intento fallido de autenticacion para identificador: {}", cleanId);
             return Optional.empty();
         }
 
         String sql = "SELECT u.id_usuario, u.id_rol, r.codigo AS rol_codigo, r.nombre AS rol_nombre, " +
-                     "u.username, u.password_hash, u.nombre_completo, u.email, u.telefono, u.estado " +
+                     "u.username, u.password_hash, u.nombre_completo, u.email, u.telefono, " +
+                     "u.documento_tipo, u.documento_numero, u.estado " +
                      "FROM usuarios u " +
                      "JOIN roles r ON u.id_rol = r.id_rol " +
-                     "WHERE u.username = ? AND u.estado = 'ACTIVO'";
+                     "WHERE (LOWER(u.username) = LOWER(?) OR LOWER(u.email) = LOWER(?)) AND u.estado = 'ACTIVO'";
 
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
-            ps.setString(1, cleanUser);
+            ps.setString(1, cleanId);
+            ps.setString(2, cleanId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     String hash = rs.getString("password_hash");
                     if (PasswordEncoder.verifyPassword(plainPassword, hash)) {
-                        UsuarioDTO u = new UsuarioDTO();
-                        u.setIdUsuario(rs.getInt("id_usuario"));
-                        u.setIdRol(rs.getInt("id_rol"));
-                        u.setRolCodigo(rs.getString("rol_codigo"));
-                        u.setRolNombre(rs.getString("rol_nombre"));
-                        u.setUsername(rs.getString("username"));
-                        u.setNombreCompleto(rs.getString("nombre_completo"));
-                        u.setEmail(rs.getString("email"));
-                        u.setTelefono(rs.getString("telefono"));
-                        u.setEstado(rs.getString("estado"));
+                        UsuarioDTO u = mapRow(rs);
                         LOGGER.info("Usuario autenticado contra PostgreSQL: {} ({})", u.getUsername(), u.getRolCodigo());
                         return Optional.of(u);
                     }
                 }
             }
         } catch (SQLException e) {
-            LOGGER.error("Error SQL al validar credenciales de {}: {}", cleanUser, e.getMessage());
+            LOGGER.error("Error SQL al validar credenciales de {}: {}", cleanId, e.getMessage());
         }
         return Optional.empty();
+    }
+
+    @Override
+    public Optional<UsuarioDTO> findById(int idUsuario) {
+        if (idUsuario <= 0) {
+            return Optional.empty();
+        }
+        if (!DatabaseConfig.isDbAvailable()) {
+            return MOCK_USERS.stream()
+                    .filter(u -> u.getIdUsuario() == idUsuario)
+                    .findFirst()
+                    .map(this::copyUser);
+        }
+
+        String sql = "SELECT u.id_usuario, u.id_rol, r.codigo AS rol_codigo, r.nombre AS rol_nombre, " +
+                     "u.username, u.password_hash, u.nombre_completo, u.email, u.telefono, " +
+                     "u.documento_tipo, u.documento_numero, u.estado " +
+                     "FROM usuarios u " +
+                     "JOIN roles r ON u.id_rol = r.id_rol " +
+                     "WHERE u.id_usuario = ?";
+
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idUsuario);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            LOGGER.error("Error SQL al buscar usuario ID={}: {}", idUsuario, e.getMessage());
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public boolean existsByEmail(String email, Integer excludeUserId) {
+        if (StringUtils.isBlank(email)) {
+            return false;
+        }
+        String clean = StringUtils.trimToEmpty(email);
+        if (!DatabaseConfig.isDbAvailable()) {
+            return MOCK_USERS.stream().anyMatch(u ->
+                    (excludeUserId == null || u.getIdUsuario() != excludeUserId)
+                    && StringUtils.equalsIgnoreCase(u.getEmail(), clean));
+        }
+        return existsField("email", clean, excludeUserId);
+    }
+
+    @Override
+    public boolean existsByUsername(String username, Integer excludeUserId) {
+        if (StringUtils.isBlank(username)) {
+            return false;
+        }
+        String clean = StringUtils.trimToEmpty(username);
+        if (!DatabaseConfig.isDbAvailable()) {
+            return MOCK_USERS.stream().anyMatch(u ->
+                    (excludeUserId == null || u.getIdUsuario() != excludeUserId)
+                    && StringUtils.equalsIgnoreCase(u.getUsername(), clean));
+        }
+        return existsField("username", clean, excludeUserId);
+    }
+
+    @Override
+    public boolean existsByDocumento(String documentoNumero, Integer excludeUserId) {
+        if (StringUtils.isBlank(documentoNumero)) {
+            return false;
+        }
+        String clean = StringUtils.trimToEmpty(documentoNumero);
+        if (!DatabaseConfig.isDbAvailable()) {
+            return MOCK_USERS.stream().anyMatch(u ->
+                    (excludeUserId == null || u.getIdUsuario() != excludeUserId)
+                    && StringUtils.equalsIgnoreCase(u.getDocumentoNumero(), clean));
+        }
+        return existsField("documento_numero", clean, excludeUserId);
+    }
+
+    private boolean existsField(String column, String value, Integer excludeUserId) {
+        String sql = "SELECT 1 FROM usuarios WHERE LOWER(" + column + ") = LOWER(?)"
+                + (excludeUserId != null ? " AND id_usuario <> ?" : "") + " LIMIT 1";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, value);
+            if (excludeUserId != null) {
+                ps.setInt(2, excludeUserId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            LOGGER.error("Error SQL verificando unicidad de {}: {}", column, e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public UsuarioDTO registrarCliente(UsuarioDTO usuario, String passwordHash) {
+        Preconditions.checkNotNull(usuario, "UsuarioDTO requerido");
+        Preconditions.checkArgument(StringUtils.isNotBlank(passwordHash), "Hash de contrasena requerido");
+
+        usuario.setIdRol(Rol.ROLE_CLIENTE.getIdRol());
+        usuario.setRolCodigo(Rol.ROLE_CLIENTE.getCodigo());
+        usuario.setRolNombre(Rol.ROLE_CLIENTE.getNombre());
+        usuario.setEstado("ACTIVO");
+
+        if (!DatabaseConfig.isDbAvailable()) {
+            int nextId = MOCK_USERS.stream().mapToInt(UsuarioDTO::getIdUsuario).max().orElse(0) + 1;
+            UsuarioDTO nuevo = copyUser(usuario);
+            nuevo.setIdUsuario(nextId);
+            nuevo.setPasswordHash(passwordHash);
+            MOCK_USERS.add(nuevo);
+            usuario.setIdUsuario(nextId);
+            return copyUser(nuevo);
+        }
+
+        String sql = "INSERT INTO usuarios (id_rol, username, password_hash, nombre_completo, email, telefono, documento_tipo, documento_numero, estado) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVO')";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, Rol.ROLE_CLIENTE.getIdRol());
+            ps.setString(2, StringUtils.trimToEmpty(usuario.getUsername()));
+            ps.setString(3, passwordHash);
+            ps.setString(4, StringUtils.trimToEmpty(usuario.getNombreCompleto()));
+            ps.setString(5, StringUtils.trimToEmpty(usuario.getEmail()));
+            ps.setString(6, StringUtils.trimToEmpty(usuario.getTelefono()));
+            ps.setString(7, StringUtils.defaultIfBlank(usuario.getDocumentoTipo(), "DNI"));
+            ps.setString(8, StringUtils.trimToEmpty(usuario.getDocumentoNumero()));
+            ps.executeUpdate();
+            try (ResultSet gk = ps.getGeneratedKeys()) {
+                if (gk.next()) {
+                    usuario.setIdUsuario(gk.getInt(1));
+                }
+            }
+            return copyUser(usuario);
+        } catch (SQLException e) {
+            LOGGER.error("Error SQL al registrar cliente {}: {}", usuario.getUsername(), e.getMessage());
+            throw new RuntimeException("No se pudo registrar la cuenta de cliente en base de datos.", e);
+        }
+    }
+
+    @Override
+    public boolean actualizarPerfil(UsuarioDTO usuario) {
+        Preconditions.checkNotNull(usuario, "UsuarioDTO requerido");
+        Preconditions.checkArgument(usuario.getIdUsuario() > 0, "ID de usuario invalido");
+
+        if (!DatabaseConfig.isDbAvailable()) {
+            for (UsuarioDTO u : MOCK_USERS) {
+                if (u.getIdUsuario() == usuario.getIdUsuario()) {
+                    u.setNombreCompleto(StringUtils.trimToEmpty(usuario.getNombreCompleto()));
+                    u.setEmail(StringUtils.trimToEmpty(usuario.getEmail()));
+                    u.setTelefono(StringUtils.trimToEmpty(usuario.getTelefono()));
+                    u.setDocumentoTipo(StringUtils.defaultIfBlank(usuario.getDocumentoTipo(), "DNI"));
+                    u.setDocumentoNumero(StringUtils.trimToEmpty(usuario.getDocumentoNumero()));
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        String sql = "UPDATE usuarios SET nombre_completo = ?, email = ?, telefono = ?, " +
+                     "documento_tipo = ?, documento_numero = ?, fecha_actualizacion = CURRENT_TIMESTAMP " +
+                     "WHERE id_usuario = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, StringUtils.trimToEmpty(usuario.getNombreCompleto()));
+            ps.setString(2, StringUtils.trimToEmpty(usuario.getEmail()));
+            ps.setString(3, StringUtils.trimToEmpty(usuario.getTelefono()));
+            ps.setString(4, StringUtils.defaultIfBlank(usuario.getDocumentoTipo(), "DNI"));
+            ps.setString(5, StringUtils.trimToEmpty(usuario.getDocumentoNumero()));
+            ps.setInt(6, usuario.getIdUsuario());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.error("Error SQL al actualizar perfil usuario ID={}: {}", usuario.getIdUsuario(), e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public boolean actualizarPassword(int idUsuario, String nuevoPasswordHash) {
+        Preconditions.checkArgument(idUsuario > 0, "ID de usuario invalido");
+        Preconditions.checkArgument(StringUtils.isNotBlank(nuevoPasswordHash), "Nuevo hash requerido");
+
+        if (!DatabaseConfig.isDbAvailable()) {
+            for (UsuarioDTO u : MOCK_USERS) {
+                if (u.getIdUsuario() == idUsuario) {
+                    u.setPasswordHash(nuevoPasswordHash);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        String sql = "UPDATE usuarios SET password_hash = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_usuario = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, nuevoPasswordHash);
+            ps.setInt(2, idUsuario);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.error("Error SQL al actualizar password usuario ID={}: {}", idUsuario, e.getMessage());
+            return false;
+        }
+    }
+
+    private UsuarioDTO mapRow(ResultSet rs) throws SQLException {
+        UsuarioDTO u = new UsuarioDTO();
+        u.setIdUsuario(rs.getInt("id_usuario"));
+        u.setIdRol(rs.getInt("id_rol"));
+        u.setRolCodigo(rs.getString("rol_codigo"));
+        u.setRolNombre(rs.getString("rol_nombre"));
+        u.setUsername(rs.getString("username"));
+        u.setPasswordHash(rs.getString("password_hash"));
+        u.setNombreCompleto(rs.getString("nombre_completo"));
+        u.setEmail(rs.getString("email"));
+        u.setTelefono(rs.getString("telefono"));
+        u.setDocumentoTipo(rs.getString("documento_tipo"));
+        u.setDocumentoNumero(rs.getString("documento_numero"));
+        u.setEstado(rs.getString("estado"));
+        return u;
+    }
+
+    private UsuarioDTO copyUser(UsuarioDTO src) {
+        UsuarioDTO u = new UsuarioDTO(
+                src.getIdUsuario(),
+                src.getIdRol(),
+                src.getRolCodigo(),
+                src.getRolNombre(),
+                src.getUsername(),
+                src.getNombreCompleto(),
+                src.getEmail(),
+                src.getEstado()
+        );
+        u.setPasswordHash(src.getPasswordHash());
+        u.setTelefono(src.getTelefono());
+        u.setDocumentoTipo(src.getDocumentoTipo());
+        u.setDocumentoNumero(src.getDocumentoNumero());
+        return u;
     }
 }

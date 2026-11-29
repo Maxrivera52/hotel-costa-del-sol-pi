@@ -6,6 +6,7 @@
 
 DROP TABLE IF EXISTS auditoria CASCADE;
 DROP TABLE IF EXISTS pagos CASCADE;
+DROP TABLE IF EXISTS huespedes_estancia CASCADE;
 DROP TABLE IF EXISTS estancias CASCADE;
 DROP TABLE IF EXISTS reservas CASCADE;
 DROP TABLE IF EXISTS habitaciones CASCADE;
@@ -29,8 +30,11 @@ CREATE TABLE usuarios (
     nombre_completo VARCHAR(150) NOT NULL,
     email VARCHAR(100) UNIQUE NOT NULL,
     telefono VARCHAR(25) NOT NULL,
+    documento_tipo VARCHAR(20) DEFAULT 'DNI',
+    documento_numero VARCHAR(25) UNIQUE,
     estado VARCHAR(20) DEFAULT 'ACTIVO',
-    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_actualizacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 3. Tipos de Habitacion
@@ -73,6 +77,7 @@ CREATE TABLE reservas (
     monto_total NUMERIC(10,2) NOT NULL,
     estado VARCHAR(25) DEFAULT 'PENDIENTE',
     origen VARCHAR(20) DEFAULT 'WEB',
+    clave_idempotencia VARCHAR(64) UNIQUE,
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -87,6 +92,16 @@ CREATE TABLE estancias (
     observaciones VARCHAR(255),
     id_recepcionista_checkin INT REFERENCES usuarios(id_usuario),
     id_recepcionista_checkout INT REFERENCES usuarios(id_usuario)
+);
+
+-- 6.1. Huespedes y Acompanantes de Estancia
+CREATE TABLE huespedes_estancia (
+    id_huesped_estancia SERIAL PRIMARY KEY,
+    id_estancia INT NOT NULL REFERENCES estancias(id_estancia) ON DELETE CASCADE,
+    nombre_completo VARCHAR(150) NOT NULL,
+    documento_tipo VARCHAR(20) DEFAULT 'DNI',
+    documento_numero VARCHAR(25) NOT NULL,
+    es_titular BOOLEAN DEFAULT FALSE
 );
 
 -- 7. Pagos y Verificacion de Vouchers
@@ -113,6 +128,10 @@ CREATE TABLE auditoria (
     fecha_hora TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE INDEX idx_reservas_hab_fechas ON reservas (id_habitacion, estado, fecha_checkin, fecha_checkout);
+CREATE INDEX idx_reservas_tipo_fechas ON reservas (id_tipo_habitacion, estado, fecha_checkin, fecha_checkout);
+CREATE INDEX idx_pagos_operacion ON pagos (numero_operacion);
+
 -- ============================================================================
 -- Datos Iniciales (Seed Data)
 -- Passwords: 'admin123' / 'recep123' / 'client123' / 'piero123' (BCrypt 12 rounds)
@@ -122,11 +141,11 @@ INSERT INTO roles (codigo, nombre) VALUES
 ('ROLE_RECEPCION', 'Recepcionista'),
 ('ROLE_CLIENTE', 'Cliente Huesped');
 
-INSERT INTO usuarios (id_rol, username, password_hash, nombre_completo, email, telefono, estado) VALUES
-(1, 'admin', '$2a$12$lbJ4rIsfdo7x4DvPQvKRtuPcAf4xUwbQCy.MRHCVH9Lpb3UjBYnzu', 'Max Rivera Moran', 'maxrivera938@gmail.com', '987654321', 'ACTIVO'),
-(2, 'recepcion', '$2a$12$IzaoiZyWJSkwjKrfsH7h.u5ljPnAPJVVmqrSNyIUDyZQG/rWDCdUi', 'Miguel Angel Suarez', 'miguelperdom543@gmail.com', '987654322', 'ACTIVO'),
-(3, 'cliente', '$2a$12$LCVwpwOsLhVFDkt1IpyAhOZ34FsB9BDFxqJ4nwwxRAWlzmD6Cmc5y', 'Joel Cori Alarcon', 'joelcori1996@gmail.com', '987654323', 'ACTIVO'),
-(3, 'piero', '$2a$12$2LEtn59gvfQI.0MTevJflur/7FcG3Rc0XZ7aXtmEAmRWni7/11AvC', 'Piero', 'piero_123aqp@hotmail.com', '987654324', 'ACTIVO');
+INSERT INTO usuarios (id_rol, username, password_hash, nombre_completo, email, telefono, documento_tipo, documento_numero, estado) VALUES
+(1, 'admin', '$2a$12$lbJ4rIsfdo7x4DvPQvKRtuPcAf4xUwbQCy.MRHCVH9Lpb3UjBYnzu', 'Max Rivera Moran', 'maxrivera938@gmail.com', '987654321', 'DNI', '70112233', 'ACTIVO'),
+(2, 'recepcion', '$2a$12$IzaoiZyWJSkwjKrfsH7h.u5ljPnAPJVVmqrSNyIUDyZQG/rWDCdUi', 'Miguel Angel Suarez', 'miguelperdom543@gmail.com', '987654322', 'DNI', '70223344', 'ACTIVO'),
+(3, 'cliente', '$2a$12$LCVwpwOsLhVFDkt1IpyAhOZ34FsB9BDFxqJ4nwwxRAWlzmD6Cmc5y', 'Joel Cori Alarcon', 'joelcori1996@gmail.com', '987654323', 'DNI', '70334455', 'ACTIVO'),
+(3, 'piero', '$2a$12$2LEtn59gvfQI.0MTevJflur/7FcG3Rc0XZ7aXtmEAmRWni7/11AvC', 'Piero', 'piero_123aqp@hotmail.com', '987654324', 'DNI', '70445566', 'ACTIVO');
 
 INSERT INTO tipos_habitacion (codigo, nombre, descripcion, precio_base_noche, capacidad_maxima, imagen_url) VALUES
 ('simple', 'Habitacion Simple Confort', 'Ideal para viajeros individuales y estadias de negocios ejecutivas.', 120.00, 1, 'habitacionstandar.png'),
@@ -155,6 +174,11 @@ INSERT INTO reservas (codigo_reserva, id_cliente, id_tipo_habitacion, id_habitac
 INSERT INTO estancias (id_reserva, llave_asignada, consumos_adicionales, observaciones, id_recepcionista_checkin) VALUES
 (1, 'KEY-RFID-102A', 35.00, 'Huesped instalado sin novedades', 2),
 (2, 'KEY-RFID-401B', 80.00, 'Amenidades VIP entregadas en Suite Junior', 2);
+
+INSERT INTO huespedes_estancia (id_estancia, nombre_completo, documento_tipo, documento_numero, es_titular) VALUES
+(1, 'Joel Cori Alarcon', 'DNI', '70334455', TRUE),
+(2, 'Piero', 'DNI', '70445566', TRUE),
+(2, 'Maria Elena Ramos', 'DNI', '45678912', FALSE);
 
 INSERT INTO pagos (id_reserva, monto, metodo_pago, numero_operacion, comprobante_voucher, estado_pago, id_recepcionista) VALUES
 (1, 240.00, 'TARJETA_CREDITO', 'OP-908123', 'VOUCHER-102.pdf', 'VERIFICADO', 2),

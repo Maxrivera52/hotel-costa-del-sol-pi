@@ -8,6 +8,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +17,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Map;
 import java.util.Properties;
+import java.util.function.Supplier;
 
 /**
  * Gestor centralizado del pool de conexiones HikariCP sobre PostgreSQL.
@@ -37,6 +40,7 @@ public final class DatabaseConfig {
 
     private static HikariDataSource dataSource;
     private static boolean dbAvailable = false;
+    private static final ThreadLocal<Connection> TX_CONNECTION = new ThreadLocal<>();
 
     record DbConnectionSettings(
             String driver,
@@ -294,12 +298,99 @@ public final class DatabaseConfig {
     }
 
     /**
-     * Obtiene una conexion activa del pool HikariCP.
+     * Ejecuta una operacion de negocio dentro de una transaccion JDBC atomica.
+     * Si la base de datos no esta disponible (modo memoria), ejecuta directamente la accion.
+     *
+     * @param action bloque de logica transaccional
+     * @param <T>    tipo de retorno
+     * @return resultado de la accion
+     */
+    public static <T> T executeInTransaction(Supplier<T> action) {
+        Preconditions.checkNotNull(action, "La accion transaccional no puede ser nula");
+        if (!dbAvailable || dataSource == null) {
+            return action.get();
+        }
+        if (TX_CONNECTION.get() != null) {
+            // Reutiliza la transaccion activa en llamadas anidadas
+            return action.get();
+        }
+
+        Connection realConn = null;
+        boolean originalAutoCommit = true;
+        try {
+            realConn = dataSource.getConnection();
+            originalAutoCommit = realConn.getAutoCommit();
+            realConn.setAutoCommit(false);
+            TX_CONNECTION.set(realConn);
+
+            T result = action.get();
+            realConn.commit();
+            return result;
+        } catch (RuntimeException | Error ex) {
+            rollbackQuietly(realConn);
+            throw ex;
+        } catch (SQLException ex) {
+            rollbackQuietly(realConn);
+            throw new RuntimeException("Error en transaccion de base de datos: " + ex.getMessage(), ex);
+        } finally {
+            TX_CONNECTION.remove();
+            if (realConn != null) {
+                try {
+                    realConn.setAutoCommit(originalAutoCommit);
+                } catch (SQLException ignored) {
+                    // Ignorar al restaurar antes de devolver al pool
+                }
+                try {
+                    realConn.close();
+                } catch (SQLException ignored) {
+                    // Ignorar al cerrar conexion del pool
+                }
+            }
+        }
+    }
+
+    private static void rollbackQuietly(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.rollback();
+            } catch (SQLException rollbackEx) {
+                LOGGER.warn("No se pudo ejecutar rollback transaccional: {}", rollbackEx.getMessage());
+            }
+        }
+    }
+
+    private static Connection wrapTransactionConnection(Connection realConn) {
+        return (Connection) Proxy.newProxyInstance(
+                DatabaseConfig.class.getClassLoader(),
+                new Class<?>[]{Connection.class},
+                (proxy, method, args) -> {
+                    String name = method.getName();
+                    if ("close".equals(name)) {
+                        return null;
+                    }
+                    if ("isClosed".equals(name)) {
+                        return false;
+                    }
+                    try {
+                        return method.invoke(realConn, args);
+                    } catch (InvocationTargetException ex) {
+                        throw ex.getTargetException();
+                    }
+                }
+        );
+    }
+
+    /**
+     * Obtiene una conexion activa del pool HikariCP, o la conexion transaccional vigente.
      *
      * @return Conexion JDBC a PostgreSQL
      * @throws SQLException si el motor PostgreSQL no se encuentra activo
      */
     public static Connection getConnection() throws SQLException {
+        Connection txConn = TX_CONNECTION.get();
+        if (txConn != null) {
+            return wrapTransactionConnection(txConn);
+        }
         if (dataSource != null && dbAvailable) {
             return dataSource.getConnection();
         }

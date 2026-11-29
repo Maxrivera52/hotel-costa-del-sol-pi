@@ -31,13 +31,13 @@
                         <h:form id="formLogin">
                             <div class="mb-3">
                                 <label for="username" class="form-label fw-semibold text-secondary">
-                                    <i class="bi bi-person me-1"></i> Nombre de Usuario
+                                    <i class="bi bi-person me-1"></i> Usuario o Correo Electrónico
                                 </label>
                                 <h:inputText id="username"
                                              value="#{loginBean.username}"
                                              styleClass="form-control form-control-lg"
                                              required="true"
-                                             requiredMessage="Debe ingresar su nombre de usuario."/>
+                                             requiredMessage="Debe ingresar su usuario o correo electrónico."/>
                                 <h:message for="username" styleClass="text-danger small"/>
                             </div>
 
@@ -57,6 +57,13 @@
                                              action="#{loginBean.autenticar}"
                                              styleClass="btn btn-lg w-100 fw-bold shadow-sm"
                                              style="background-color: #c7a44b; color: #1e2a3a;"/>
+
+                            <div class="text-center mt-3">
+                                <span class="text-muted small">¿No tienes una cuenta aún? </span>
+                                <h:link outcome="registro.xhtml" styleClass="small fw-semibold text-decoration-none">
+                                    Regístrate aquí
+                                </h:link>
+                            </div>
                         </h:form>
 
                         <!-- Credenciales de Prueba por Rol RBAC -->

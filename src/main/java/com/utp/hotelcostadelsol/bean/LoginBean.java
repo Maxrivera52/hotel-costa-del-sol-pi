@@ -32,37 +32,49 @@ public class LoginBean implements Serializable {
     public String autenticar() {
         String rawPassword = this.password;
         this.password = null;
-        UsuarioDTO user = authService.autenticar(username, rawPassword);
-        if (user != null) {
-            this.usuarioLogueado = user;
-            this.autenticado = true;
+        try {
+            UsuarioDTO user = authService.autenticar(username, rawPassword);
+            if (user != null) {
+                this.usuarioLogueado = user;
+                this.autenticado = true;
 
-            FacesContext fc = FacesContext.getCurrentInstance();
-            if (fc != null) {
-                ExternalContext ec = fc.getExternalContext();
-                Map<String, Object> sessionMap = ec.getSessionMap();
-                sessionMap.put(SESSION_USER_KEY, user);
-                fc.addMessage(null, new FacesMessage(
-                        FacesMessage.SEVERITY_INFO,
-                        "Bienvenido",
-                        "Sesión iniciada como " + user.getNombreCompleto() + " (" + user.getRolNombre() + ")"
-                ));
+                FacesContext fc = FacesContext.getCurrentInstance();
+                if (fc != null) {
+                    ExternalContext ec = fc.getExternalContext();
+                    Map<String, Object> sessionMap = ec.getSessionMap();
+                    sessionMap.put(SESSION_USER_KEY, user);
+                    fc.addMessage(null, new FacesMessage(
+                            FacesMessage.SEVERITY_INFO,
+                            "Bienvenido",
+                            "Sesión iniciada como " + user.getNombreCompleto() + " (" + user.getRolNombre() + ")"
+                    ));
+                }
+
+                if (isEsAdmin()) {
+                    return "habitaciones.xhtml?faces-redirect=true";
+                } else if (isEsRecepcion()) {
+                    return "recepcion.xhtml?faces-redirect=true";
+                } else {
+                    return "reservas.xhtml?faces-redirect=true";
+                }
             }
 
-            if (isEsAdmin()) {
-                return "habitaciones.xhtml?faces-redirect=true";
-            } else if (isEsRecepcion()) {
-                return "recepcion.xhtml?faces-redirect=true";
-            } else {
-                return "reservas.xhtml?faces-redirect=true";
-            }
-        } else {
             FacesContext fc = FacesContext.getCurrentInstance();
             if (fc != null) {
                 fc.addMessage(null, new FacesMessage(
                         FacesMessage.SEVERITY_ERROR,
                         "Error de Acceso",
-                        "Usuario o contraseña incorrectos."
+                        "Usuario/correo o contraseña incorrectos."
+                ));
+            }
+            return null;
+        } catch (IllegalStateException ex) {
+            FacesContext fc = FacesContext.getCurrentInstance();
+            if (fc != null) {
+                fc.addMessage(null, new FacesMessage(
+                        FacesMessage.SEVERITY_ERROR,
+                        "Acceso Bloqueado Temporalmente",
+                        ex.getMessage()
                 ));
             }
             return null;
@@ -70,6 +82,7 @@ public class LoginBean implements Serializable {
     }
 
     public String cerrarSesion() {
+        authService.registrarLogout(this.usuarioLogueado);
         this.usuarioLogueado = null;
         this.autenticado = false;
         this.username = null;
@@ -80,6 +93,18 @@ public class LoginBean implements Serializable {
             fc.getExternalContext().invalidateSession();
         }
         return "index.xhtml?faces-redirect=true";
+    }
+
+    public void actualizarUsuarioEnSesion(UsuarioDTO actualizado) {
+        if (actualizado == null) {
+            return;
+        }
+        this.usuarioLogueado = actualizado;
+        this.autenticado = true;
+        FacesContext fc = FacesContext.getCurrentInstance();
+        if (fc != null && fc.getExternalContext() != null) {
+            fc.getExternalContext().getSessionMap().put(SESSION_USER_KEY, actualizado);
+        }
     }
 
     public boolean isEsAdmin() {

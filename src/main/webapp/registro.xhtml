@@ -1,0 +1,112 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                template="/WEB-INF/templates/layout.xhtml">
+
+    <ui:define name="title">Hotel Costa del Sol - Registro de Cliente</ui:define>
+
+    <ui:define name="content">
+        <div class="row justify-content-center my-5">
+            <div class="col-md-8 col-lg-6">
+                <div class="card shadow border-0 rounded-4">
+                    <div class="card-header bg-dark text-white text-center py-4 rounded-top-4" style="background-color: #1e2a3a !important;">
+                        <i class="bi bi-person-plus-fill fs-1 mb-2 d-block" style="color: #c7a44b;"></i>
+                        <h4 class="fw-bold mb-0">Crear Cuenta de Huésped</h4>
+                        <small class="text-light-50">Regístrese para consultar disponibilidad y gestionar sus reservas 24/7</small>
+                    </div>
+
+                    <div class="card-body p-4 p-md-5 bg-white">
+                        <h:messages globalOnly="true" styleClass="alert alert-info list-unstyled py-2 px-3 small"/>
+
+                        <h:panelGroup rendered="#{registroBean.registroExitoso}" layout="block" styleClass="text-center py-3">
+                            <div class="alert alert-success">
+                                <i class="bi bi-check-circle-fill me-2"></i>
+                                ¡Su cuenta ha sido creada correctamente con rol <strong>Cliente Huésped</strong>!
+                            </div>
+                            <h:link outcome="login.xhtml" styleClass="btn btn-lg fw-bold px-4" style="background-color: #c7a44b; color: #1e2a3a;">
+                                <i class="bi bi-box-arrow-in-right me-1"></i> Ir a Iniciar Sesión
+                            </h:link>
+                        </h:panelGroup>
+
+                        <h:form id="formRegistro" rendered="#{!registroBean.registroExitoso}">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold text-secondary">Nombre Completo:</label>
+                                    <h:inputText id="nombreCompleto" value="#{registroBean.nombreCompleto}" styleClass="form-control" required="true"
+                                                 requiredMessage="El nombre completo es obligatorio."/>
+                                    <h:message for="nombreCompleto" styleClass="text-danger small"/>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-secondary">Tipo Documento:</label>
+                                    <h:selectOneMenu value="#{registroBean.documentoTipo}" styleClass="form-select">
+                                        <f:selectItem itemValue="DNI" itemLabel="DNI"/>
+                                        <f:selectItem itemValue="CE" itemLabel="Carné Extranjería"/>
+                                        <f:selectItem itemValue="PASAPORTE" itemLabel="Pasaporte"/>
+                                    </h:selectOneMenu>
+                                </div>
+
+                                <div class="col-md-8">
+                                    <label class="form-label fw-semibold text-secondary">N° Documento:</label>
+                                    <h:inputText id="docNum" value="#{registroBean.documentoNumero}" styleClass="form-control" required="true"
+                                                 requiredMessage="El número de documento es obligatorio."/>
+                                    <h:message for="docNum" styleClass="text-danger small"/>
+                                </div>
+
+                                <div class="col-md-7">
+                                    <label class="form-label fw-semibold text-secondary">Correo Electrónico:</label>
+                                    <h:inputText id="email" value="#{registroBean.email}" styleClass="form-control" required="true"
+                                                 requiredMessage="El correo electrónico es obligatorio."/>
+                                    <h:message for="email" styleClass="text-danger small"/>
+                                </div>
+
+                                <div class="col-md-5">
+                                    <label class="form-label fw-semibold text-secondary">Teléfono / Celular:</label>
+                                    <h:inputText id="telefono" value="#{registroBean.telefono}" styleClass="form-control" required="true"
+                                                 requiredMessage="El teléfono es obligatorio."/>
+                                    <h:message for="telefono" styleClass="text-danger small"/>
+                                </div>
+
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold text-secondary">Nombre de Usuario:</label>
+                                    <h:inputText id="username" value="#{registroBean.username}" styleClass="form-control" required="true"
+                                                 requiredMessage="El nombre de usuario es obligatorio."/>
+                                    <h:message for="username" styleClass="text-danger small"/>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold text-secondary">Contraseña:</label>
+                                    <h:inputSecret id="password" value="#{registroBean.password}" styleClass="form-control" required="true"
+                                                   requiredMessage="Debe ingresar una contraseña."/>
+                                    <h:message for="password" styleClass="text-danger small"/>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold text-secondary">Confirmar Contraseña:</label>
+                                    <h:inputSecret id="confirmarPassword" value="#{registroBean.confirmarPassword}" styleClass="form-control" required="true"
+                                                   requiredMessage="Debe confirmar su contraseña."/>
+                                    <h:message for="confirmarPassword" styleClass="text-danger small"/>
+                                </div>
+
+                                <div class="col-12 mt-4">
+                                    <h:commandButton value="Registrarme como Cliente"
+                                                     action="#{registroBean.registrar}"
+                                                     styleClass="btn btn-lg w-100 fw-bold shadow-sm"
+                                                     style="background-color: #c7a44b; color: #1e2a3a;"/>
+                                </div>
+                            </div>
+
+                            <div class="text-center mt-3">
+                                <span class="text-muted small">¿Ya tienes una cuenta? </span>
+                                <h:link outcome="login.xhtml" styleClass="small fw-semibold text-decoration-none">
+                                    Iniciar Sesión
+                                </h:link>
+                            </div>
+                        </h:form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </ui:define>
+</ui:composition>

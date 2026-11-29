@@ -17,12 +17,12 @@
                     </div>
                     <h2 class="fw-bold mb-1 text-dark">
                         <i class="bi bi-calendar2-check-fill text-primary me-2"></i>
-                        #{loginBean.esCliente ? 'Cotizador en Línea y Mis Reservas' : 'Padrón General de Reservas y Cotizador Dinámico'}
+                        #{loginBean.esCliente ? 'Disponibilidad, Cotizador y Mis Reservas' : 'Padrón General de Reservas y Cotizador Dinámico'}
                     </h2>
                     <p class="text-muted mb-0">
                         #{loginBean.esCliente
-                            ? 'Cotice su estancia en tiempo real y consulte el estado de sus reservas registradas.'
-                            : 'Validaciones defensivas con Google Guava, códigos únicos con Apache Commons y exportación con Apache POI.'}
+                            ? 'Consulte disponibilidad por fechas, cotice su estadía y gestione sus reservas sin doble asignación.'
+                            : 'Validaciones transaccionales sin solapamiento, códigos únicos y exportación con Apache POI.'}
                     </p>
                 </div>
 
@@ -39,6 +39,82 @@
             </div>
 
             <h:messages globalOnly="true" styleClass="alert alert-info list-unstyled py-2 px-3 mb-3"/>
+
+            <!-- Buscador de Disponibilidad por Fechas y Huéspedes (CU04 / RF05) -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-dark text-white py-3" style="background-color: #1e2a3a !important;">
+                    <h5 class="mb-0 fw-bold">
+                        <i class="bi bi-search me-2" style="color: #c7a44b;"></i> Buscador de Disponibilidad por Fechas y Huéspedes
+                    </h5>
+                </div>
+                <div class="card-body p-4 bg-white">
+                    <h:form id="formDisponibilidad">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold">Fecha Check-in (YYYY-MM-DD):</label>
+                                <h:inputText value="#{reservaBean.busquedaCheckinStr}" styleClass="form-control" required="true"/>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold">Fecha Check-out (YYYY-MM-DD):</label>
+                                <h:inputText value="#{reservaBean.busquedaCheckoutStr}" styleClass="form-control" required="true"/>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold">Cantidad de Huéspedes:</label>
+                                <h:inputText value="#{reservaBean.busquedaHuespedes}" styleClass="form-control"/>
+                            </div>
+                            <div class="col-md-3">
+                                <h:commandButton value="Buscar Disponibilidad"
+                                                 action="#{reservaBean.buscarDisponibilidad}"
+                                                 styleClass="btn w-100 fw-bold"
+                                                 style="background-color: #c7a44b; color: #1e2a3a;"/>
+                            </div>
+                        </div>
+
+                        <h:panelGroup rendered="#{reservaBean.busquedaEjecutada and empty reservaBean.resultadosDisponibilidad}">
+                            <div class="alert alert-warning mt-3 mb-0">
+                                <i class="bi bi-exclamation-triangle me-2"></i>
+                                No hay habitaciones disponibles para las fechas y cantidad de huéspedes indicadas. Pruebe con otro rango de fechas.
+                            </div>
+                        </h:panelGroup>
+
+                        <h:panelGroup rendered="#{not empty reservaBean.resultadosDisponibilidad}">
+                            <div class="table-responsive mt-3">
+                                <h:dataTable value="#{reservaBean.resultadosDisponibilidad}" var="disp"
+                                             styleClass="table table-sm table-hover align-middle mb-0">
+                                    <h:column>
+                                        <f:facet name="header">Habitación</f:facet>
+                                        <span class="fw-bold text-primary">Hab. #{disp.numeroHabitacion}</span>
+                                        <small class="text-muted d-block">Piso #{disp.piso}</small>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Categoría</f:facet>
+                                        <div class="fw-semibold">#{disp.nombreTipo}</div>
+                                        <small class="text-muted">Capacidad máx.: #{disp.capacidadMaxima} huésped(es)</small>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Tarifa / Noche</f:facet>
+                                        <span>S/ #{disp.precioPorNoche}</span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Noches</f:facet>
+                                        <span class="badge bg-secondary">#{disp.noches} noche(s)</span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Total Estimado</f:facet>
+                                        <span class="fw-bold text-success">S/ #{disp.importeTotal}</span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Acción</f:facet>
+                                        <h:commandButton value="Seleccionar para Reservar"
+                                                         action="#{reservaBean.seleccionarDisponible(disp)}"
+                                                         styleClass="btn btn-outline-primary btn-sm fw-semibold"/>
+                                    </h:column>
+                                </h:dataTable>
+                            </div>
+                        </h:panelGroup>
+                    </h:form>
+                </div>
+            </div>
 
             <!-- Formulario de Cotización y Nueva Reserva -->
             <div class="card shadow-sm border-0 mb-4">
@@ -63,7 +139,7 @@
                                 <h:selectOneMenu value="#{reservaBean.nuevaReserva.idTipoHabitacion}" styleClass="form-select">
                                     <f:selectItems value="#{reservaBean.listaTipos}" var="t"
                                                    itemValue="#{t.idTipo}"
-                                                   itemLabel="#{t.nombre} (S/ #{t.precioBaseNoche} / noche)"/>
+                                                   itemLabel="#{t.nombre} (S/ #{t.precioBaseNoche} / noche - Máx. #{t.capacidadMaxima})"/>
                                 </h:selectOneMenu>
                             </div>
 
@@ -118,9 +194,16 @@
                                 <input type="text" class="form-control bg-light" value="WEB" readonly="readonly"/>
                             </h:panelGroup>
 
-                            <div class="col-md-8">
+                            <div class="col-md-6">
                                 <label class="form-label fw-semibold">Comentarios / Requerimientos Especiales:</label>
                                 <h:inputText value="#{reservaBean.nuevaReserva.comentarios}" styleClass="form-control"/>
+                            </div>
+
+                            <div class="col-md-2 d-flex align-items-end">
+                                <div class="form-check mb-2">
+                                    <h:selectBooleanCheckbox id="chkFactura" value="#{reservaBean.nuevaReserva.solicitaFactura}" styleClass="form-check-input"/>
+                                    <label for="chkFactura" class="form-check-label fw-semibold">¿Solicita Factura?</label>
+                                </div>
                             </div>
 
                             <div class="col-md-4 d-flex align-items-end gap-2">
@@ -193,8 +276,12 @@
                                     <div><i class="bi bi-box-arrow-right text-danger"></i> #{res.fechaCheckout} (#{res.cantidadNoches} noches)</div>
                                 </h:column>
                                 <h:column>
-                                    <f:facet name="header">Total</f:facet>
-                                    <span class="fw-bold text-success">S/ #{res.montoTotal}</span>
+                                    <f:facet name="header">Total / Saldo</f:facet>
+                                    <div class="fw-bold text-success">Total: S/ #{res.montoTotal}</div>
+                                    <small class="text-muted d-block">Pagado: S/ #{res.montoPagado}</small>
+                                    <small class="fw-semibold #{res.saldoPendiente gt 0 ? 'text-danger' : 'text-success'}">
+                                        Saldo: S/ #{res.saldoPendiente}
+                                    </small>
                                 </h:column>
                                 <h:column>
                                     <f:facet name="header">Estado</f:facet>

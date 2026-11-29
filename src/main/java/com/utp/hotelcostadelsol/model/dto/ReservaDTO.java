@@ -32,6 +32,9 @@ public class ReservaDTO implements Serializable {
     private BigDecimal montoTotal;
     private String estado;
     private String origen;
+    private String claveIdempotencia;
+    private BigDecimal montoPagado;
+    private BigDecimal saldoPendiente;
     private LocalDateTime fechaCreacion;
 
     public ReservaDTO() {
@@ -40,6 +43,8 @@ public class ReservaDTO implements Serializable {
         this.precioAlojamiento = BigDecimal.ZERO;
         this.precioServiciosExtra = BigDecimal.ZERO;
         this.montoTotal = BigDecimal.ZERO;
+        this.montoPagado = BigDecimal.ZERO;
+        this.saldoPendiente = BigDecimal.ZERO;
         this.estado = "PENDIENTE";
         this.origen = "WEB";
         this.fechaCreacion = LocalDateTime.now();
@@ -65,6 +70,8 @@ public class ReservaDTO implements Serializable {
         this.precioAlojamiento = precioAlojamiento;
         this.precioServiciosExtra = precioServiciosExtra != null ? precioServiciosExtra : BigDecimal.ZERO;
         this.montoTotal = montoTotal;
+        this.montoPagado = BigDecimal.ZERO;
+        this.saldoPendiente = montoTotal != null ? montoTotal : BigDecimal.ZERO;
         this.estado = estado;
         this.origen = origen;
         this.comentarios = comentarios;
@@ -116,6 +123,12 @@ public class ReservaDTO implements Serializable {
     public void setEstado(String estado) { this.estado = estado; }
     public String getOrigen() { return origen; }
     public void setOrigen(String origen) { this.origen = origen; }
+    public String getClaveIdempotencia() { return claveIdempotencia; }
+    public void setClaveIdempotencia(String claveIdempotencia) { this.claveIdempotencia = claveIdempotencia; }
+    public BigDecimal getMontoPagado() { return montoPagado; }
+    public void setMontoPagado(BigDecimal montoPagado) { this.montoPagado = montoPagado; }
+    public BigDecimal getSaldoPendiente() { return saldoPendiente; }
+    public void setSaldoPendiente(BigDecimal saldoPendiente) { this.saldoPendiente = saldoPendiente; }
     public LocalDateTime getFechaCreacion() { return fechaCreacion; }
     public void setFechaCreacion(LocalDateTime fechaCreacion) { this.fechaCreacion = fechaCreacion; }
 }

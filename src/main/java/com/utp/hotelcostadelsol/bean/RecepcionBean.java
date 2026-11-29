@@ -3,6 +3,7 @@ package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
+import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
@@ -14,17 +15,19 @@ import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Managed Bean (@ViewScoped) para el modulo de Recepcion: Check-in, Check-out,
- * Verificacion de Pagos y Bitacora de Auditoria (Proyecto Integrador).
+ * Managed Bean (@ViewScoped) para el modulo de Recepcion: Pagos/Saldos,
+ * Check-in con acompanantes, Check-out y Bitacora de Auditoria.
  */
 @Named("recepcionBean")
 @ViewScoped
@@ -40,10 +43,14 @@ public class RecepcionBean implements Serializable {
     private List<PagoDTO> listaPagos;
     private List<AuditoriaDTO> listaAuditoria;
 
-    // Formulario Check-in
+    // Formulario Check-in + Acompanantes
     private Integer idReservaCheckin;
     private Integer idHabitacionCheckin;
     private String llaveAsignada = "KEY-RFID-201A";
+    private String acompananteNombre;
+    private String acompananteDocTipo = "DNI";
+    private String acompananteDocNumero;
+    private List<HuespedEstanciaDTO> acompanantesDraft = new ArrayList<>();
 
     // Formulario Check-out
     private Integer idReservaCheckout;
@@ -52,9 +59,9 @@ public class RecepcionBean implements Serializable {
 
     // Formulario Pago
     private Integer idReservaPago;
-    private BigDecimal montoPago = new BigDecimal("540.00");
+    private BigDecimal montoPago;
     private String metodoPago = "TARJETA_CREDITO";
-    private String numeroOperacion = "OP-884421";
+    private String numeroOperacion;
 
     private final RecepcionService recepcionService = new RecepcionService();
     private final ReservaService reservaService = new ReservaService();
@@ -67,14 +74,28 @@ public class RecepcionBean implements Serializable {
 
     public void cargarDatos() {
         List<ReservaDTO> todas = reservaService.listarTodas();
+        for (ReservaDTO r : todas) {
+            if (r.getIdReserva() != null) {
+                try {
+                    r.setMontoPagado(recepcionService.obtenerTotalPagado(r.getIdReserva()));
+                    r.setSaldoPendiente(recepcionService.calcularSaldoPendiente(r.getIdReserva()));
+                } catch (Exception ex) {
+                    LOGGER.debug("No se pudo calcular saldo para reserva {}: {}", r.getIdReserva(), ex.getMessage());
+                }
+            }
+        }
+
+        // Check-in solo permite reservas en estado CONFIRMADA (RN05 / RN08)
         this.reservasParaCheckin = todas.stream()
-                .filter(r -> "CONFIRMADA".equalsIgnoreCase(r.getEstado()) || "PENDIENTE".equalsIgnoreCase(r.getEstado()))
+                .filter(r -> "CONFIRMADA".equalsIgnoreCase(r.getEstado()))
                 .collect(Collectors.toList());
+
         this.reservasEnCheckin = todas.stream()
                 .filter(r -> "CHECK_IN".equalsIgnoreCase(r.getEstado()))
                 .collect(Collectors.toList());
+
         this.reservasPendientesPago = todas.stream()
-                .filter(r -> "PENDIENTE".equalsIgnoreCase(r.getEstado()) || "CONFIRMADA".equalsIgnoreCase(r.getEstado()))
+                .filter(r -> !"CANCELADA".equalsIgnoreCase(r.getEstado()) && !"FINALIZADA".equalsIgnoreCase(r.getEstado()))
                 .collect(Collectors.toList());
 
         this.habitacionesDisponibles = habitacionService.listarDisponibles();
@@ -83,22 +104,52 @@ public class RecepcionBean implements Serializable {
         this.listaAuditoria = recepcionService.listarAuditoriaReciente(15);
     }
 
+    public void agregarAcompanante() {
+        if (StringUtils.isAnyBlank(acompananteNombre, acompananteDocNumero)) {
+            FacesContext.getCurrentInstance().addMessage(null,
+                    new FacesMessage(FacesMessage.SEVERITY_WARN, "Acompañante", "Ingrese nombre completo y número de documento."));
+            return;
+        }
+        acompanantesDraft.add(new HuespedEstanciaDTO(
+                null, null,
+                StringUtils.trimToEmpty(acompananteNombre),
+                StringUtils.defaultIfBlank(acompananteDocTipo, "DNI"),
+                StringUtils.trimToEmpty(acompananteDocNumero),
+                false
+        ));
+        this.acompananteNombre = null;
+        this.acompananteDocNumero = null;
+    }
+
+    public void eliminarAcompanante(HuespedEstanciaDTO item) {
+        acompanantesDraft.remove(item);
+    }
+
     public void procesarCheckin() {
         try {
             if (idReservaCheckin == null || idHabitacionCheckin == null) {
                 FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_WARN, "Atención", "Seleccione una reserva y una habitación disponible."));
+                        new FacesMessage(FacesMessage.SEVERITY_WARN, "Atención", "Seleccione una reserva confirmada y una habitación disponible."));
                 return;
             }
-            EstanciaDTO est = recepcionService.registrarCheckin(idReservaCheckin, idHabitacionCheckin, llaveAsignada, obtenerIdActor());
+            if (StringUtils.isNoneBlank(acompananteNombre, acompananteDocNumero)) {
+                agregarAcompanante();
+            }
+
+            EstanciaDTO est = recepcionService.registrarCheckin(
+                    idReservaCheckin, idHabitacionCheckin, llaveAsignada, obtenerIdActor(), acompanantesDraft
+            );
             FacesContext.getCurrentInstance().addMessage(null,
-                new FacesMessage(FacesMessage.SEVERITY_INFO, "Check-in Exitoso",
-                    "Huésped instalado en habitación " + est.getNumeroHabitacion() + " con llave " + est.getLlaveAsignada()));
+                    new FacesMessage(FacesMessage.SEVERITY_INFO, "Check-in Exitoso",
+                            "Huésped instalado en habitación " + est.getNumeroHabitacion() + " con llave " + est.getLlaveAsignada()));
+            this.idReservaCheckin = null;
+            this.idHabitacionCheckin = null;
+            this.acompanantesDraft.clear();
             cargarDatos();
         } catch (Exception e) {
             LOGGER.warn("Error al procesar check-in: {}", e.getMessage());
             FacesContext.getCurrentInstance().addMessage(null,
-                new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Check-in", e.getMessage()));
+                    new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Check-in", e.getMessage()));
         }
     }
 
@@ -106,21 +157,23 @@ public class RecepcionBean implements Serializable {
         try {
             if (idReservaCheckout == null) {
                 FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_WARN, "Atención", "Seleccione una estancia activa para realizar el Check-out."));
+                        new FacesMessage(FacesMessage.SEVERITY_WARN, "Atención", "Seleccione una estancia activa para realizar el Check-out."));
                 return;
             }
             boolean ok = recepcionService.registrarCheckout(idReservaCheckout, consumosAdicionales, observacionesCheckout, obtenerIdActor());
             if (ok) {
+                BigDecimal saldoFinal = recepcionService.calcularSaldoPendiente(idReservaCheckout);
                 FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_INFO, "Check-out Finalizado",
-                        "La estancia fue cerrada y la habitación quedó liberada como DISPONIBLE."));
+                        new FacesMessage(FacesMessage.SEVERITY_INFO, "Check-out Finalizado",
+                                "La estancia fue cerrada y la habitación quedó DISPONIBLE. Saldo pendiente: S/ " + saldoFinal));
+                this.idReservaCheckout = null;
                 this.consumosAdicionales = BigDecimal.ZERO;
                 cargarDatos();
             }
         } catch (Exception e) {
             LOGGER.warn("Error al procesar check-out: {}", e.getMessage());
             FacesContext.getCurrentInstance().addMessage(null,
-                new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Check-out", e.getMessage()));
+                    new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Check-out", e.getMessage()));
         }
     }
 
@@ -128,19 +181,35 @@ public class RecepcionBean implements Serializable {
         try {
             if (idReservaPago == null) {
                 FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_WARN, "Atención", "Seleccione una reserva para verificar su pago."));
+                        new FacesMessage(FacesMessage.SEVERITY_WARN, "Atención", "Seleccione una reserva para verificar su pago."));
                 return;
             }
             PagoDTO pago = recepcionService.verificarPago(idReservaPago, montoPago, metodoPago, numeroOperacion, null, obtenerIdActor());
+            BigDecimal saldo = recepcionService.calcularSaldoPendiente(idReservaPago);
             FacesContext.getCurrentInstance().addMessage(null,
-                new FacesMessage(FacesMessage.SEVERITY_INFO, "Pago Verificado",
-                    "Comprobante registrado por S/ " + pago.getMonto() + " (" + pago.getMetodoPago() + ")"));
+                    new FacesMessage(FacesMessage.SEVERITY_INFO, "Pago Verificado",
+                            "Comprobante registrado por S/ " + pago.getMonto() + " (" + pago.getMetodoPago() + "). Saldo pendiente: S/ " + saldo));
+            this.montoPago = null;
+            this.numeroOperacion = null;
             cargarDatos();
         } catch (Exception e) {
             LOGGER.warn("Error al verificar pago: {}", e.getMessage());
             FacesContext.getCurrentInstance().addMessage(null,
-                new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Pago", e.getMessage()));
+                    new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Pago", e.getMessage()));
         }
+    }
+
+    public String obtenerResumenHuespedes(Integer idReserva) {
+        if (idReserva == null || idReserva <= 0) {
+            return "-";
+        }
+        List<HuespedEstanciaDTO> huespedes = recepcionService.listarHuespedesPorReserva(idReserva);
+        if (huespedes == null || huespedes.isEmpty()) {
+            return "Solo titular";
+        }
+        return huespedes.stream()
+                .map(h -> h.getNombreCompleto() + " (" + h.getDocumentoNumero() + ")")
+                .collect(Collectors.joining(", "));
     }
 
     private int obtenerIdActor() {
@@ -167,6 +236,13 @@ public class RecepcionBean implements Serializable {
     public void setIdHabitacionCheckin(Integer idHabitacionCheckin) { this.idHabitacionCheckin = idHabitacionCheckin; }
     public String getLlaveAsignada() { return llaveAsignada; }
     public void setLlaveAsignada(String llaveAsignada) { this.llaveAsignada = llaveAsignada; }
+    public String getAcompananteNombre() { return acompananteNombre; }
+    public void setAcompananteNombre(String acompananteNombre) { this.acompananteNombre = acompananteNombre; }
+    public String getAcompananteDocTipo() { return acompananteDocTipo; }
+    public void setAcompananteDocTipo(String acompananteDocTipo) { this.acompananteDocTipo = acompananteDocTipo; }
+    public String getAcompananteDocNumero() { return acompananteDocNumero; }
+    public void setAcompananteDocNumero(String acompananteDocNumero) { this.acompananteDocNumero = acompananteDocNumero; }
+    public List<HuespedEstanciaDTO> getAcompanantesDraft() { return acompanantesDraft; }
     public Integer getIdReservaCheckout() { return idReservaCheckout; }
     public void setIdReservaCheckout(Integer idReservaCheckout) { this.idReservaCheckout = idReservaCheckout; }
     public BigDecimal getConsumosAdicionales() { return consumosAdicionales; }

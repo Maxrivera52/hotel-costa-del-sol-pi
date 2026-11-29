@@ -1,0 +1,99 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                template="/WEB-INF/templates/layout.xhtml">
+
+    <ui:define name="title">Hotel Costa del Sol - Mi Perfil</ui:define>
+
+    <ui:define name="content">
+        <div class="row justify-content-center my-5">
+            <div class="col-md-9 col-lg-7">
+                <div class="card shadow-sm border-0 rounded-4">
+                    <div class="card-header bg-dark text-white py-3 rounded-top-4" style="background-color: #1e2a3a !important;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="mb-0 fw-bold"><i class="bi bi-person-gear me-2" style="color: #c7a44b;"></i>Mi Perfil de Usuario</h5>
+                                <small class="text-light-50">Actualice sus datos personales y credenciales de acceso</small>
+                            </div>
+                            <span class="badge bg-warning text-dark">#{perfilBean.rolNombre}</span>
+                        </div>
+                    </div>
+
+                    <div class="card-body p-4 bg-white">
+                        <h:messages globalOnly="true" styleClass="alert alert-info list-unstyled py-2 px-3 small"/>
+
+                        <h:form id="formPerfil">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold text-secondary">Usuario (Solo lectura):</label>
+                                    <input type="text" class="form-control bg-light" value="#{perfilBean.username}" readonly="readonly"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold text-secondary">Rol Asignado:</label>
+                                    <input type="text" class="form-control bg-light" value="#{perfilBean.rolNombre}" readonly="readonly"/>
+                                </div>
+
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold text-secondary">Nombre Completo:</label>
+                                    <h:inputText value="#{perfilBean.nombreCompleto}" styleClass="form-control" required="true"/>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-secondary">Tipo Documento:</label>
+                                    <h:selectOneMenu value="#{perfilBean.documentoTipo}" styleClass="form-select">
+                                        <f:selectItem itemValue="DNI" itemLabel="DNI"/>
+                                        <f:selectItem itemValue="CE" itemLabel="Carné Extranjería"/>
+                                        <f:selectItem itemValue="PASAPORTE" itemLabel="Pasaporte"/>
+                                    </h:selectOneMenu>
+                                </div>
+
+                                <div class="col-md-8">
+                                    <label class="form-label fw-semibold text-secondary">N° Documento:</label>
+                                    <h:inputText value="#{perfilBean.documentoNumero}" styleClass="form-control" required="true"/>
+                                </div>
+
+                                <div class="col-md-7">
+                                    <label class="form-label fw-semibold text-secondary">Correo Electrónico:</label>
+                                    <h:inputText value="#{perfilBean.email}" styleClass="form-control" required="true"/>
+                                </div>
+
+                                <div class="col-md-5">
+                                    <label class="form-label fw-semibold text-secondary">Teléfono:</label>
+                                    <h:inputText value="#{perfilBean.telefono}" styleClass="form-control" required="true"/>
+                                </div>
+
+                                <div class="col-12"><hr class="my-2"/></div>
+
+                                <div class="col-12">
+                                    <span class="badge bg-secondary mb-2">Seguridad (Obligatorio si cambia correo o contraseña)</span>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-secondary">Contraseña Actual:</label>
+                                    <h:inputSecret value="#{perfilBean.passwordActual}" styleClass="form-control"/>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-secondary">Nueva Contraseña:</label>
+                                    <h:inputSecret value="#{perfilBean.nuevaPassword}" styleClass="form-control"/>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-secondary">Confirmar Nueva:</label>
+                                    <h:inputSecret value="#{perfilBean.confirmarNuevaPassword}" styleClass="form-control"/>
+                                </div>
+
+                                <div class="col-12 mt-3 d-flex justify-content-end gap-2">
+                                    <h:link outcome="index.xhtml" styleClass="btn btn-outline-secondary">Volver</h:link>
+                                    <h:commandButton value="Guardar Cambios" action="#{perfilBean.guardarPerfil}"
+                                                     styleClass="btn fw-bold px-4" style="background-color: #c7a44b; color: #1e2a3a;"/>
+                                </div>
+                            </div>
+                        </h:form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </ui:define>
+</ui:composition>
