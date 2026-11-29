@@ -56,7 +56,7 @@
                                         <i class="bi bi-envelope-paper me-1"></i> Solicitar Cotización
                                     </h:link>
                                     <h:panelGroup rendered="#{loginBean.autenticado}">
-                                        <h:link outcome="reservas.xhtml" styleClass="btn btn-primary fw-semibold px-4">
+                                        <h:link outcome="reservas.xhtml" styleClass="btn btn-cds-navy fw-semibold px-4">
                                             <f:param name="paquete" value="#{paqueteBean.paqueteSeleccionado.idPaquete}"/>
                                             <i class="bi bi-calendar2-check me-1"></i> Reservar con este Paquete
                                         </h:link>
@@ -93,7 +93,7 @@
                                         <h4 class="card-title fw-bold mb-0 text-dark">#{paq.titulo}</h4>
                                         <span class="fw-bold text-nowrap" style="color: #9b7a25;">S/ #{paq.precio}</span>
                                     </div>
-                                    <p class="small fw-semibold text-primary mb-2">#{paq.precioTexto}</p>
+                                    <p class="small fw-semibold cds-text-navy mb-2">#{paq.precioTexto}</p>
                                     <p class="card-text text-muted small mb-3">#{paq.descripcion}</p>
                                     <ul class="list-unstyled small mb-3 flex-grow-1">
                                         <ui:repeat value="#{paq.detalles}" var="item">
@@ -104,13 +104,13 @@
                                     <div class="d-flex flex-wrap gap-2 mt-auto">
                                         <h:commandButton value="Ver Ficha"
                                                          action="#{paqueteBean.verDetalle(paq)}"
-                                                         styleClass="btn btn-outline-dark btn-sm fw-semibold"/>
-                                        <h:link outcome="contacto.xhtml" styleClass="btn btn-sm fw-bold" style="background-color: #c7a44b; color: #1e2a3a;">
+                                                         styleClass="btn btn-cds-outline-navy btn-sm fw-semibold"/>
+                                        <h:link outcome="contacto.xhtml" styleClass="btn btn-cds-gold btn-sm">
                                             <f:param name="paquete" value="#{paq.codigo}"/>
                                             Cotizar Paquete
                                         </h:link>
                                         <h:panelGroup rendered="#{loginBean.autenticado}">
-                                            <h:link outcome="reservas.xhtml" styleClass="btn btn-primary btn-sm fw-semibold">
+                                            <h:link outcome="reservas.xhtml" styleClass="btn btn-cds-navy btn-sm fw-semibold">
                                                 <f:param name="paquete" value="#{paq.idPaquete}"/>
                                                 Reservar Online
                                             </h:link>

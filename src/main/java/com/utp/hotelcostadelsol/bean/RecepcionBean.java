@@ -1,5 +1,6 @@
 package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.config.ErrorSistema;
+import com.utp.hotelcostadelsol.config.PaginacionConfig;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.ComprobanteDTO;
 import com.utp.hotelcostadelsol.model.dto.DatosComprobante;
@@ -30,6 +31,7 @@ import java.io.OutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +54,9 @@ public class RecepcionBean implements Serializable {
     private List<EstanciaDTO> listaEstancias = new ArrayList<>();
     private List<PagoDTO> listaPagos = new ArrayList<>();
     private List<AuditoriaDTO> listaAuditoria = new ArrayList<>();
+    private final Paginador<EstanciaDTO> paginadorEstancias = new Paginador<>();
+    private final Paginador<PagoDTO> paginadorPagos = new Paginador<>();
+    private final Paginador<AuditoriaDTO> paginadorAuditoria = new Paginador<>();
     /** Resumen de huespedes por reserva, precalculado al cargar para no consultar mientras se dibuja la tabla. */
     private Map<Integer, String> resumenHuespedes = new HashMap<>();
     /** Comprobante emitido por cada pago (clave: id del pago). */
@@ -104,6 +109,9 @@ public class RecepcionBean implements Serializable {
             this.listaEstancias = new ArrayList<>();
             this.listaPagos = new ArrayList<>();
             this.listaAuditoria = new ArrayList<>();
+            this.paginadorEstancias.reiniciar(Collections.emptyList());
+            this.paginadorPagos.reiniciar(Collections.emptyList());
+            this.paginadorAuditoria.reiniciar(Collections.emptyList());
             this.resumenHuespedes = new HashMap<>();
             this.comprobantesPorPago = new HashMap<>();
             return;
@@ -141,7 +149,10 @@ public class RecepcionBean implements Serializable {
         this.habitacionesDisponibles = habitacionService.listarDisponibles();
         this.listaEstancias = recepcionService.listarEstancias();
         this.listaPagos = recepcionService.listarPagos();
-        this.listaAuditoria = recepcionService.listarAuditoriaReciente(15);
+        this.listaAuditoria = recepcionService.listarAuditoriaReciente(PaginacionConfig.getMaxAuditoriaReciente());
+        this.paginadorEstancias.actualizar(this.listaEstancias);
+        this.paginadorPagos.actualizar(this.listaPagos);
+        this.paginadorAuditoria.actualizar(this.listaAuditoria);
 
         Map<Integer, String> resumen = new HashMap<>();
         for (EstanciaDTO est : this.listaEstancias) {
@@ -353,6 +364,9 @@ public class RecepcionBean implements Serializable {
     public List<EstanciaDTO> getListaEstancias() { return listaEstancias; }
     public List<PagoDTO> getListaPagos() { return listaPagos; }
     public List<AuditoriaDTO> getListaAuditoria() { return listaAuditoria; }
+    public Paginador<EstanciaDTO> getPaginadorEstancias() { return paginadorEstancias; }
+    public Paginador<PagoDTO> getPaginadorPagos() { return paginadorPagos; }
+    public Paginador<AuditoriaDTO> getPaginadorAuditoria() { return paginadorAuditoria; }
     public Integer getIdReservaCheckin() { return idReservaCheckin; }
     public void setIdReservaCheckin(Integer idReservaCheckin) { this.idReservaCheckin = idReservaCheckin; }
     public Integer getIdHabitacionCheckin() { return idHabitacionCheckin; }

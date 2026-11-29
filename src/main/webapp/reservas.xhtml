@@ -12,12 +12,12 @@
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
                 <div>
                     <div class="mb-1">
-                        <span class="badge #{loginBean.esPersonalOperativo ? 'bg-primary' : 'bg-success'} px-3 py-1">
+                        <span class="badge #{loginBean.esPersonalOperativo ? 'badge-cds-navy' : 'badge-cds-gold'} px-3 py-1">
                             #{loginBean.esPersonalOperativo ? 'Módulo Operativo (Admin / Recepción)' : 'Portal del Huésped (Cliente)'}
                         </span>
                     </div>
-                    <h2 class="fw-bold mb-1 text-dark">
-                        <i class="bi bi-calendar2-check-fill text-primary me-2"></i>
+                    <h2 class="cds-page-title mb-1">
+                        <i class="bi bi-calendar2-check-fill cds-icon-gold me-2"></i>
                         #{loginBean.esCliente ? 'Disponibilidad, Cotizador y Mis Reservas' : 'Padrón General de Reservas y Cotizador Dinámico'}
                     </h2>
                     <p class="text-muted mb-0">
@@ -102,7 +102,7 @@
                             <!-- El formulario no se redibuja al guardar: si hay un error conserva lo escrito
                                  y si todo sale bien el modal se cierra sin vaciarse a la vista -->
                             <h:commandButton value="Guardar cambios" action="#{reservaBean.guardarModificacion}"
-                                             styleClass="btn btn-warning fw-bold text-dark px-4" pt:data-modal-cerrar="modalEditarReserva">
+                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalEditarReserva">
                                 <f:ajax execute="@form" render=":panelTablaReservas :mensajes"/>
                             </h:commandButton>
                         </div>
@@ -127,7 +127,7 @@
                                 <div class="col-md-6 col-lg-3"><strong>Total / Pagado:</strong> S/ #{reservaBean.reservaDetalle.montoTotal} / S/ #{reservaBean.reservaDetalle.montoPagado}</div>
                                 <div class="col-md-6 col-lg-3"><strong>Saldo Pendiente:</strong> <span class="text-danger fw-bold">S/ #{reservaBean.reservaDetalle.saldoPendiente}</span></div>
                                 <h:panelGroup rendered="#{not empty reservaBean.reservaDetalle.tituloPaquete}" layout="block" styleClass="col-12">
-                                    <span class="badge bg-warning text-dark px-3 py-2">
+                                    <span class="badge badge-cds-gold px-3 py-2">
                                         <i class="bi bi-gift me-1"></i> Paquete Contratado: #{reservaBean.reservaDetalle.tituloPaquete}
                                     </span>
                                 </h:panelGroup>
@@ -183,10 +183,10 @@
             </ui:decorate>
 
             <!-- Buscador de Disponibilidad por Fechas y Huéspedes (CU04) -->
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-header bg-dark text-white py-3" style="background-color: #1e2a3a !important;">
+            <div class="card cds-card shadow-sm mb-4">
+                <div class="card-header cds-card-header py-3">
                     <h5 class="mb-0 fw-bold">
-                        <i class="bi bi-search me-2" style="color: #c7a44b;"></i> Buscador de Disponibilidad por Fechas y Huéspedes
+                        <i class="bi bi-search me-2"></i> Buscador de Disponibilidad por Fechas y Huéspedes
                     </h5>
                 </div>
                 <div class="card-body p-4 bg-white">
@@ -210,8 +210,7 @@
                             <div class="col-md-3">
                                 <h:commandButton value="Buscar Disponibilidad"
                                                  action="#{reservaBean.buscarDisponibilidad}"
-                                                 styleClass="btn w-100 fw-bold"
-                                                 style="background-color: #c7a44b; color: #1e2a3a;"/>
+                                                 styleClass="btn btn-cds-gold w-100"/>
                             </div>
                         </div>
 
@@ -222,13 +221,13 @@
                             </div>
                         </h:panelGroup>
 
-                        <h:panelGroup rendered="#{not empty reservaBean.resultadosDisponibilidad}">
-                            <div class="table-responsive mt-3">
-                                <h:dataTable value="#{reservaBean.resultadosDisponibilidad}" var="disp"
-                                             styleClass="table table-sm table-hover align-middle mb-0">
+                        <h:panelGroup id="panelResultadosDisp" layout="block" rendered="#{not empty reservaBean.resultadosDisponibilidad}">
+                            <div class="table-responsive mt-3 border rounded">
+                                <h:dataTable value="#{reservaBean.paginadorDisponibilidad.pagina}" var="disp"
+                                             styleClass="table table-sm table-hover table-cds align-middle mb-0">
                                     <h:column>
                                         <f:facet name="header">Habitación</f:facet>
-                                        <span class="fw-bold text-primary">Hab. #{disp.numeroHabitacion}</span>
+                                        <span class="fw-bold cds-text-navy">Hab. #{disp.numeroHabitacion}</span>
                                         <small class="text-muted d-block">Piso #{disp.piso}</small>
                                     </h:column>
                                     <h:column>
@@ -242,7 +241,7 @@
                                     </h:column>
                                     <h:column>
                                         <f:facet name="header">Noches</f:facet>
-                                        <span class="badge bg-secondary">#{disp.noches} noche(s)</span>
+                                        <span class="badge badge-cds-subtle">#{disp.noches} noche(s)</span>
                                     </h:column>
                                     <h:column>
                                         <f:facet name="header">Total Estimado</f:facet>
@@ -252,9 +251,14 @@
                                         <f:facet name="header">Acción</f:facet>
                                         <h:commandButton value="Seleccionar para Reservar"
                                                          action="#{reservaBean.seleccionarDisponible(disp)}"
-                                                         styleClass="btn btn-outline-primary btn-sm fw-semibold"/>
+                                                         styleClass="btn btn-cds-outline-navy btn-sm fw-semibold"/>
                                     </h:column>
                                 </h:dataTable>
+                                <ui:include src="/WEB-INF/templates/paginador.xhtml">
+                                    <ui:param name="paginador" value="#{reservaBean.paginadorDisponibilidad}"/>
+                                    <ui:param name="renderId" value=":formDisponibilidad:panelResultadosDisp"/>
+                                    <ui:param name="compacto" value="#{true}"/>
+                                </ui:include>
                             </div>
                         </h:panelGroup>
                     </h:form>
@@ -262,8 +266,8 @@
             </div>
 
             <!-- Formulario de Cotización y Nueva Reserva -->
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-header bg-primary text-white py-3">
+            <div class="card cds-card shadow-sm mb-4">
+                <div class="card-header cds-card-header py-3">
                     <h5 class="mb-0 fw-bold">
                         <i class="bi bi-calculator me-2"></i> Cotizador y Registro de Nueva Reserva
                     </h5>
@@ -385,10 +389,10 @@
                             <div class="col-md-4 d-flex align-items-end gap-2">
                                 <h:commandButton value="1. Calcular Cotización"
                                                  action="#{reservaBean.cotizar}"
-                                                 styleClass="btn btn-outline-primary w-50 fw-semibold"/>
+                                                 styleClass="btn btn-cds-outline-navy w-50 fw-semibold"/>
                                 <h:commandButton value="2. Confirmar Reserva"
                                                  action="#{reservaBean.guardarReserva}"
-                                                 styleClass="btn btn-primary w-50 fw-bold"/>
+                                                 styleClass="btn btn-cds-gold w-50"/>
                             </div>
                         </div>
 
@@ -408,10 +412,10 @@
             </div>
 
             <!-- Filtro Avanzado y Tabla de Reservas -->
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <h5 class="fw-bold mb-0 text-dark">
-                        <i class="bi bi-journal-bookmark-fill text-primary me-2"></i>
+            <div class="card cds-card shadow-sm">
+                <div class="card-header cds-card-header-light py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h5 class="fw-bold mb-0 cds-text-navy">
+                        <i class="bi bi-journal-bookmark-fill cds-icon-gold me-2"></i>
                         #{loginBean.esCliente ? 'Mis Reservas Registradas' : 'Padrón General de Reservas'}
                     </h5>
                     <h:form id="formFiltroReserva" styleClass="d-flex flex-wrap align-items-center gap-2">
@@ -431,7 +435,7 @@
                             <f:selectItem itemValue="FINALIZADA" itemLabel="Finalizadas"/>
                             <f:selectItem itemValue="CANCELADA" itemLabel="Canceladas"/>
                         </h:selectOneMenu>
-                        <h:commandButton value="Filtrar" action="#{reservaBean.filtrar}" styleClass="btn btn-primary btn-sm"/>
+                        <h:commandButton value="Filtrar" action="#{reservaBean.filtrar}" styleClass="btn btn-cds-navy btn-sm"/>
                         <h:commandButton value="Todos" action="#{reservaBean.limpiarFiltros}" styleClass="btn btn-outline-secondary btn-sm"/>
                     </h:form>
                 </div>
@@ -440,73 +444,86 @@
                      Las descargas (voucher y comprobantes) siguen siendo envíos normales. -->
                 <h:panelGroup id="panelTablaReservas" layout="block" styleClass="card-body p-0">
                     <h:form id="formTablaReservas">
-                        <div class="table-responsive">
-                            <h:dataTable value="#{reservaBean.listaReservas}" var="res"
-                                         styleClass="table table-hover table-striped align-middle mb-0">
-                                <h:column>
-                                    <f:facet name="header">Código</f:facet>
-                                    <span class="fw-bold text-primary">#{res.codigoReserva}</span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Huésped</f:facet>
-                                    <span class="fw-semibold">#{res.nombreCliente}</span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Categoría / Hab.</f:facet>
-                                    <div>#{res.nombreTipoHabitacion}</div>
-                                    <small class="text-muted">Hab: #{res.numeroHabitacion}</small>
-                                    <h:panelGroup rendered="#{not empty res.tituloPaquete}">
-                                        <small class="badge bg-warning text-dark d-inline-block mt-1">#{res.tituloPaquete}</small>
-                                    </h:panelGroup>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Check-in / Check-out</f:facet>
-                                    <div><i class="bi bi-box-arrow-in-right text-success"></i> #{res.fechaCheckin}</div>
-                                    <div><i class="bi bi-box-arrow-right text-danger"></i> #{res.fechaCheckout} (#{res.cantidadNoches} noches)</div>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Total / Saldo</f:facet>
-                                    <div class="fw-bold text-success">Total: S/ #{res.montoTotal}</div>
-                                    <small class="text-muted d-block">Pagado: S/ #{res.montoPagado}</small>
-                                    <small class="fw-semibold #{res.saldoPendiente gt 0 ? 'text-danger' : 'text-success'}">
-                                        Saldo: S/ #{res.saldoPendiente}
-                                    </small>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Estado</f:facet>
-                                    <span class="badge #{res.estado eq 'CONFIRMADA' ? 'bg-success' : (res.estado eq 'CHECK_IN' ? 'bg-primary' : (res.estado eq 'PENDIENTE' ? 'bg-warning text-dark' : (res.estado eq 'CANCELADA' ? 'bg-danger' : 'bg-secondary')))} px-3 py-2">
-                                        #{res.estado}
-                                    </span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Acciones</f:facet>
-                                    <div class="d-flex flex-wrap gap-1">
-                                        <h:commandButton value="Detalle" action="#{reservaBean.verDetalle(res)}" styleClass="btn btn-outline-info btn-sm text-dark"
-                                                         pt:data-modal-abrir="modalDetalleReserva">
-                                            <f:ajax execute="@this" render=":panelDetalleReserva :tituloDetalleReserva :mensajes"/>
-                                        </h:commandButton>
-                                        <h:commandButton value="Editar" action="#{reservaBean.seleccionarParaEditar(res)}" styleClass="btn btn-outline-warning btn-sm text-dark"
-                                                         rendered="#{res.estado eq 'PENDIENTE' or res.estado eq 'CONFIRMADA'}"
-                                                         pt:data-modal-abrir="modalEditarReserva">
-                                            <f:ajax execute="@this" render=":formEditarReserva :tituloEditarReserva :mensajes" resetValues="true"/>
-                                        </h:commandButton>
-                                        <h:commandButton value="Voucher PDF" action="#{reservaBean.descargarVoucherPdf(res)}" styleClass="btn btn-outline-dark btn-sm"/>
-                                        <ui:repeat value="#{reservaBean.comprobantesDe(res)}" var="comp">
-                                            <h:commandButton value="#{comp.factura ? 'Factura' : 'Boleta'} #{comp.numeroCompleto}"
-                                                             action="#{reservaBean.descargarComprobantePdf(comp)}"
-                                                             title="Descargar comprobante en PDF (S/ #{comp.total})"
-                                                             styleClass="btn btn-outline-success btn-sm"/>
-                                        </ui:repeat>
-                                        <h:commandButton value="Cancelar"
-                                                         action="#{reservaBean.cancelar(res)}"
-                                                         styleClass="btn btn-outline-danger btn-sm"
-                                                         rendered="#{res.estado ne 'CANCELADA' and res.estado ne 'FINALIZADA' and res.estado ne 'CHECK_IN'}">
-                                            <f:ajax execute="@this" render=":panelTablaReservas :mensajes"/>
-                                        </h:commandButton>
-                                    </div>
-                                </h:column>
-                            </h:dataTable>
-                        </div>
+                        <h:panelGroup rendered="#{reservaBean.paginadorReservas.vacio}">
+                            <div class="p-4 text-center text-muted">
+                                <i class="bi bi-journal-x fs-3 d-block mb-2 cds-icon-gold"></i>
+                                No se encontraron reservas para los filtros seleccionados.
+                            </div>
+                        </h:panelGroup>
+
+                        <h:panelGroup rendered="#{not reservaBean.paginadorReservas.vacio}">
+                            <div class="table-responsive">
+                                <h:dataTable value="#{reservaBean.paginadorReservas.pagina}" var="res"
+                                             styleClass="table table-hover table-striped table-cds align-middle mb-0">
+                                    <h:column>
+                                        <f:facet name="header">Código</f:facet>
+                                        <span class="fw-bold cds-text-navy">#{res.codigoReserva}</span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Huésped</f:facet>
+                                        <span class="fw-semibold">#{res.nombreCliente}</span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Categoría / Hab.</f:facet>
+                                        <div>#{res.nombreTipoHabitacion}</div>
+                                        <small class="text-muted">Hab: #{res.numeroHabitacion}</small>
+                                        <h:panelGroup rendered="#{not empty res.tituloPaquete}">
+                                            <small class="badge badge-cds-gold d-inline-block mt-1">#{res.tituloPaquete}</small>
+                                        </h:panelGroup>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Check-in / Check-out</f:facet>
+                                        <div><i class="bi bi-box-arrow-in-right text-success"></i> #{res.fechaCheckin}</div>
+                                        <div><i class="bi bi-box-arrow-right text-danger"></i> #{res.fechaCheckout} (#{res.cantidadNoches} noches)</div>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Total / Saldo</f:facet>
+                                        <div class="fw-bold text-success">Total: S/ #{res.montoTotal}</div>
+                                        <small class="text-muted d-block">Pagado: S/ #{res.montoPagado}</small>
+                                        <small class="fw-semibold #{res.saldoPendiente gt 0 ? 'text-danger' : 'text-success'}">
+                                            Saldo: S/ #{res.saldoPendiente}
+                                        </small>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Estado</f:facet>
+                                        <span class="badge #{res.estado eq 'CONFIRMADA' ? 'bg-success' : (res.estado eq 'CHECK_IN' ? 'badge-cds-navy' : (res.estado eq 'PENDIENTE' ? 'bg-warning text-dark' : (res.estado eq 'CANCELADA' ? 'bg-danger' : 'bg-secondary')))} px-3 py-2">
+                                            #{res.estado}
+                                        </span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Acciones</f:facet>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <h:commandButton value="Detalle" action="#{reservaBean.verDetalle(res)}" styleClass="btn btn-cds-outline-navy btn-sm"
+                                                             pt:data-modal-abrir="modalDetalleReserva">
+                                                <f:ajax execute="@this" render=":panelDetalleReserva :tituloDetalleReserva :mensajes"/>
+                                            </h:commandButton>
+                                            <h:commandButton value="Editar" action="#{reservaBean.seleccionarParaEditar(res)}" styleClass="btn btn-cds-outline-gold btn-sm"
+                                                             rendered="#{res.estado eq 'PENDIENTE' or res.estado eq 'CONFIRMADA'}"
+                                                             pt:data-modal-abrir="modalEditarReserva">
+                                                <f:ajax execute="@this" render=":formEditarReserva :tituloEditarReserva :mensajes" resetValues="true"/>
+                                            </h:commandButton>
+                                            <h:commandButton value="Voucher PDF" action="#{reservaBean.descargarVoucherPdf(res)}" styleClass="btn btn-outline-dark btn-sm"/>
+                                            <ui:repeat value="#{reservaBean.comprobantesDe(res)}" var="comp">
+                                                <h:commandButton value="#{comp.factura ? 'Factura' : 'Boleta'} #{comp.numeroCompleto}"
+                                                                 action="#{reservaBean.descargarComprobantePdf(comp)}"
+                                                                 title="Descargar comprobante en PDF (S/ #{comp.total})"
+                                                                 styleClass="btn btn-outline-success btn-sm"/>
+                                            </ui:repeat>
+                                            <h:commandButton value="Cancelar"
+                                                             action="#{reservaBean.cancelar(res)}"
+                                                             styleClass="btn btn-outline-danger btn-sm"
+                                                             rendered="#{res.estado ne 'CANCELADA' and res.estado ne 'FINALIZADA' and res.estado ne 'CHECK_IN'}">
+                                                <f:ajax execute="@this" render=":panelTablaReservas :mensajes"/>
+                                            </h:commandButton>
+                                        </div>
+                                    </h:column>
+                                </h:dataTable>
+                            </div>
+                            <ui:include src="/WEB-INF/templates/paginador.xhtml">
+                                <ui:param name="paginador" value="#{reservaBean.paginadorReservas}"/>
+                                <ui:param name="renderId" value=":panelTablaReservas"/>
+                            </ui:include>
+                        </h:panelGroup>
                     </h:form>
                 </h:panelGroup>
             </div>

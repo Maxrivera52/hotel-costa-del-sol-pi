@@ -11,16 +11,16 @@
         <div class="py-4">
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
                 <div>
-                    <span class="badge bg-danger px-3 py-1 mb-1">Exclusivo Administrador (RBAC)</span>
-                    <h2 class="fw-bold mb-1 text-dark">
-                        <i class="bi bi-people-fill text-primary me-2"></i> Gestión de Usuarios, Roles y Clientes
+                    <span class="badge badge-cds-navy px-3 py-1 mb-1">Exclusivo Administrador (RBAC)</span>
+                    <h2 class="cds-page-title mb-1">
+                        <i class="bi bi-people-fill cds-icon-gold me-2"></i> Gestión de Usuarios, Roles y Clientes
                     </h2>
                     <p class="text-muted mb-0">
                         Administración de personal, corrección auditada de datos de huéspedes y consulta de historial sin eliminación de registros.
                     </p>
                 </div>
-                <button class="btn btn-primary fw-semibold" type="button" data-bs-toggle="modal" data-bs-target="#modalNuevoUsuario">
-                    <i class="bi bi-person-plus-fill me-1"></i> Nuevo Usuario / Personal
+                <button class="btn btn-cds-navy fw-semibold" type="button" data-bs-toggle="modal" data-bs-target="#modalNuevoUsuario">
+                    <i class="bi bi-person-plus-fill cds-icon-gold me-1"></i> Nuevo Usuario / Personal
                 </button>
             </div>
 
@@ -87,7 +87,7 @@
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <h:commandButton value="Guardar usuario" action="#{usuarioBean.crearUsuario}"
-                                             styleClass="btn btn-primary fw-semibold px-4" pt:data-modal-cerrar="modalNuevoUsuario">
+                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalNuevoUsuario">
                                 <f:ajax execute="@form" render="@form :panelTablaUsuarios :mensajes"/>
                             </h:commandButton>
                         </div>
@@ -155,7 +155,7 @@
                             <!-- El formulario no se redibuja al guardar: si hay un error conserva lo escrito
                                  y si todo sale bien el modal se cierra sin vaciarse a la vista -->
                             <h:commandButton value="Guardar corrección" action="#{usuarioBean.guardarEdicion}"
-                                             styleClass="btn btn-warning fw-bold text-dark px-4" pt:data-modal-cerrar="modalEditarUsuario">
+                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalEditarUsuario">
                                 <f:ajax execute="@form" render=":panelTablaUsuarios :mensajes"/>
                             </h:commandButton>
                         </div>
@@ -180,15 +180,22 @@
                             <h:panelGroup rendered="#{empty usuarioBean.historialReservas}">
                                 <p class="text-muted mb-0">Este usuario no registra reservas asociadas.</p>
                             </h:panelGroup>
-                            <h:panelGroup layout="block" styleClass="table-responsive" rendered="#{not empty usuarioBean.historialReservas}">
-                                <h:dataTable value="#{usuarioBean.historialReservas}" var="hr" styleClass="table table-sm table-striped align-middle mb-0">
-                                    <h:column><f:facet name="header">Código</f:facet><strong>#{hr.codigoReserva}</strong></h:column>
-                                    <h:column><f:facet name="header">Categoría</f:facet>#{hr.nombreTipoHabitacion} (Hab: #{hr.numeroHabitacion})</h:column>
-                                    <h:column><f:facet name="header">Fechas</f:facet>#{hr.fechaCheckin} al #{hr.fechaCheckout}</h:column>
-                                    <h:column><f:facet name="header">Total</f:facet>S/ #{hr.montoTotal}</h:column>
-                                    <h:column><f:facet name="header">Estado</f:facet><span class="badge bg-secondary">#{hr.estado}</span></h:column>
-                                </h:dataTable>
-                            </h:panelGroup>
+                            <h:form id="formHistorialTabla" rendered="#{not empty usuarioBean.historialReservas}">
+                                <div class="table-responsive">
+                                    <h:dataTable value="#{usuarioBean.paginadorHistorial.pagina}" var="hr" styleClass="table table-sm table-striped table-cds align-middle mb-0">
+                                        <h:column><f:facet name="header">Código</f:facet><strong class="cds-text-navy">#{hr.codigoReserva}</strong></h:column>
+                                        <h:column><f:facet name="header">Categoría</f:facet>#{hr.nombreTipoHabitacion} (Hab: #{hr.numeroHabitacion})</h:column>
+                                        <h:column><f:facet name="header">Fechas</f:facet>#{hr.fechaCheckin} al #{hr.fechaCheckout}</h:column>
+                                        <h:column><f:facet name="header">Total</f:facet>S/ #{hr.montoTotal}</h:column>
+                                        <h:column><f:facet name="header">Estado</f:facet><span class="badge badge-cds-subtle">#{hr.estado}</span></h:column>
+                                    </h:dataTable>
+                                </div>
+                                <ui:include src="/WEB-INF/templates/paginador.xhtml">
+                                    <ui:param name="paginador" value="#{usuarioBean.paginadorHistorial}"/>
+                                    <ui:param name="renderId" value=":panelHistorial"/>
+                                    <ui:param name="compacto" value="#{true}"/>
+                                </ui:include>
+                            </h:form>
                         </h:panelGroup>
                     </h:panelGroup>
                     <div class="modal-footer">
@@ -198,13 +205,12 @@
             </ui:decorate>
 
             <!-- Filtros -->
-            <div class="card shadow-sm border-0 mb-4">
+            <div class="card cds-card shadow-sm mb-4 bg-white">
                 <div class="card-body p-3">
                     <h:form id="formFiltroUsuarios" styleClass="row g-2 align-items-center">
                         <div class="col-md-4">
                             <h:inputText value="#{usuarioBean.filtroTexto}" styleClass="form-control form-control-sm"
-                                         />
-                            <small class="text-muted">Buscar por nombre, usuario, correo o documento</small>
+                                         pt:placeholder="Buscar por nombre, usuario, correo o documento"/>
                         </div>
                         <div class="col-md-3">
                             <h:selectOneMenu value="#{usuarioBean.filtroIdRol}" styleClass="form-select form-select-sm">
@@ -222,7 +228,7 @@
                             </h:selectOneMenu>
                         </div>
                         <div class="col-auto">
-                            <h:commandButton value="Buscar" action="#{usuarioBean.filtrar}" styleClass="btn btn-primary btn-sm px-3"/>
+                            <h:commandButton value="Buscar" action="#{usuarioBean.filtrar}" styleClass="btn btn-cds-navy btn-sm px-3"/>
                         </div>
                         <div class="col-auto">
                             <h:commandButton value="Limpiar" action="#{usuarioBean.limpiarFiltros}" styleClass="btn btn-outline-secondary btn-sm px-3"/>
@@ -232,60 +238,80 @@
             </div>
 
             <!-- Tabla de Usuarios y Clientes: las acciones de fila la redibujan por ajax, sin recargar la página -->
-            <h:panelGroup id="panelTablaUsuarios" layout="block" styleClass="card shadow-sm border-0">
+            <h:panelGroup id="panelTablaUsuarios" layout="block" styleClass="card cds-card shadow-sm">
+                <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 cds-text-navy">
+                        <i class="bi bi-people cds-icon-gold me-2"></i> Padrón de Usuarios y Clientes
+                    </h5>
+                    <span class="badge badge-cds-navy">
+                        Total registros: #{usuarioBean.listaUsuarios.size()}
+                    </span>
+                </div>
                 <div class="card-body p-0">
                     <h:form id="formTablaUsuarios">
-                        <div class="table-responsive">
-                            <h:dataTable value="#{usuarioBean.listaUsuarios}" var="u" styleClass="table table-hover table-striped align-middle mb-0">
-                                <h:column>
-                                    <f:facet name="header">Usuario</f:facet>
-                                    <strong class="text-primary">#{u.username}</strong>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Nombre Completo</f:facet>
-                                    #{u.nombreCompleto}
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Documento</f:facet>
-                                    <span class="badge bg-light text-dark border">#{u.documentoTipo}: #{u.documentoNumero}</span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Contacto</f:facet>
-                                    <div>#{u.email}</div>
-                                    <small class="text-muted">#{u.telefono}</small>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Rol</f:facet>
-                                    <span class="badge #{u.rolCodigo eq 'ROLE_ADMIN' ? 'bg-danger' : (u.rolCodigo eq 'ROLE_RECEPCION' ? 'bg-primary' : 'bg-success')}">
-                                        #{u.rolNombre}
-                                    </span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Estado</f:facet>
-                                    <span class="badge #{u.estado eq 'ACTIVO' ? 'bg-success' : 'bg-secondary'}">#{u.estado}</span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Acciones</f:facet>
-                                    <div class="d-flex flex-wrap gap-1">
-                                        <h:commandButton value="Editar" action="#{usuarioBean.seleccionarParaEditar(u)}"
-                                                         styleClass="btn btn-outline-warning btn-sm text-dark"
-                                                         pt:data-modal-abrir="modalEditarUsuario">
-                                            <f:ajax execute="@this" render=":formEditarUsuario :tituloEditarUsuario :mensajes" resetValues="true"/>
-                                        </h:commandButton>
-                                        <h:commandButton value="#{u.estado eq 'ACTIVO' ? 'Desactivar' : 'Activar'}"
-                                                         action="#{usuarioBean.cambiarEstado(u)}"
-                                                         styleClass="btn #{u.estado eq 'ACTIVO' ? 'btn-outline-danger' : 'btn-outline-success'} btn-sm">
-                                            <f:ajax execute="@this" render=":panelTablaUsuarios :mensajes"/>
-                                        </h:commandButton>
-                                        <h:commandButton value="Historial" action="#{usuarioBean.verHistorial(u)}"
-                                                         styleClass="btn btn-outline-info btn-sm text-dark"
-                                                         pt:data-modal-abrir="modalHistorial">
-                                            <f:ajax execute="@this" render=":panelHistorial :tituloHistorial :mensajes"/>
-                                        </h:commandButton>
-                                    </div>
-                                </h:column>
-                            </h:dataTable>
-                        </div>
+                        <h:panelGroup rendered="#{usuarioBean.paginadorUsuarios.vacio}">
+                            <div class="p-4 text-center text-muted">
+                                <i class="bi bi-person-x fs-3 d-block mb-2 cds-icon-gold"></i>
+                                No se encontraron usuarios para los filtros aplicados.
+                            </div>
+                        </h:panelGroup>
+                        <h:panelGroup rendered="#{not usuarioBean.paginadorUsuarios.vacio}">
+                            <div class="table-responsive">
+                                <h:dataTable value="#{usuarioBean.paginadorUsuarios.pagina}" var="u" styleClass="table table-hover table-striped table-cds align-middle mb-0">
+                                    <h:column>
+                                        <f:facet name="header">Usuario</f:facet>
+                                        <strong class="cds-text-navy">#{u.username}</strong>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Nombre Completo</f:facet>
+                                        #{u.nombreCompleto}
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Documento</f:facet>
+                                        <span class="badge badge-cds-subtle">#{u.documentoTipo}: #{u.documentoNumero}</span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Contacto</f:facet>
+                                        <div>#{u.email}</div>
+                                        <small class="text-muted">#{u.telefono}</small>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Rol</f:facet>
+                                        <span class="badge #{u.rolCodigo eq 'ROLE_ADMIN' ? 'badge-cds-navy' : (u.rolCodigo eq 'ROLE_RECEPCION' ? 'badge-cds-gold' : 'badge-cds-subtle')}">
+                                            #{u.rolNombre}
+                                        </span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Estado</f:facet>
+                                        <span class="badge #{u.estado eq 'ACTIVO' ? 'bg-success' : 'bg-secondary'}">#{u.estado}</span>
+                                    </h:column>
+                                    <h:column>
+                                        <f:facet name="header">Acciones</f:facet>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <h:commandButton value="Editar" action="#{usuarioBean.seleccionarParaEditar(u)}"
+                                                             styleClass="btn btn-cds-outline-gold btn-sm"
+                                                             pt:data-modal-abrir="modalEditarUsuario">
+                                                <f:ajax execute="@this" render=":formEditarUsuario :tituloEditarUsuario :mensajes" resetValues="true"/>
+                                            </h:commandButton>
+                                            <h:commandButton value="#{u.estado eq 'ACTIVO' ? 'Desactivar' : 'Activar'}"
+                                                             action="#{usuarioBean.cambiarEstado(u)}"
+                                                             styleClass="btn #{u.estado eq 'ACTIVO' ? 'btn-outline-danger' : 'btn-outline-success'} btn-sm">
+                                                <f:ajax execute="@this" render=":panelTablaUsuarios :mensajes"/>
+                                            </h:commandButton>
+                                            <h:commandButton value="Historial" action="#{usuarioBean.verHistorial(u)}"
+                                                             styleClass="btn btn-cds-outline-navy btn-sm"
+                                                             pt:data-modal-abrir="modalHistorial">
+                                                <f:ajax execute="@this" render=":panelHistorial :tituloHistorial :mensajes"/>
+                                            </h:commandButton>
+                                        </div>
+                                    </h:column>
+                                </h:dataTable>
+                            </div>
+                            <ui:include src="/WEB-INF/templates/paginador.xhtml">
+                                <ui:param name="paginador" value="#{usuarioBean.paginadorUsuarios}"/>
+                                <ui:param name="renderId" value=":panelTablaUsuarios"/>
+                            </ui:include>
+                        </h:panelGroup>
                     </h:form>
                 </div>
             </h:panelGroup>

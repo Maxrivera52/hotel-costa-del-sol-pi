@@ -1,0 +1,92 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough">
+    <!--
+        Barra de paginacion reutilizable para tablas JSF (debe incluirse dentro de un <h:form>).
+        Parametros:
+          - paginador: instancia de com.utp.hotelcostadelsol.bean.Paginador (obligatorio)
+          - renderId:  id JSF a re-renderizar via ajax (obligatorio, ej. ":panelTabla")
+          - compacto:  true para tablas dentro de modales o paneles compactos (opcional)
+    -->
+    <h:panelGroup layout="block"
+                  styleClass="app-paginador d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2"
+                  rendered="#{paginador ne null and not paginador.vacio}">
+
+        <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+            <span>
+                Mostrando <strong>#{paginador.indiceInicio}–#{paginador.indiceFin}</strong>
+                de <strong>#{paginador.totalRegistros}</strong> registros
+                <span class="ms-1 text-secondary">(Pág. #{paginador.paginaActual}/#{paginador.totalPaginas})</span>
+            </span>
+
+            <h:panelGroup layout="block" styleClass="d-flex align-items-center gap-2" rendered="#{not (compacto eq true)}">
+                <label class="mb-0 small text-secondary">Filas:</label>
+                <h:selectOneMenu value="#{paginador.tamanioPagina}"
+                                 styleClass="form-select form-select-sm app-paginador-size"
+                                 pt:aria-label="Filas por página">
+                    <f:selectItems value="#{paginador.opcionesTamanio}" var="op" itemValue="#{op}" itemLabel="#{op}"/>
+                    <f:ajax execute="@this" render="#{renderId}"/>
+                </h:selectOneMenu>
+            </h:panelGroup>
+        </div>
+
+        <nav aria-label="Navegación de páginas">
+            <ul class="pagination pagination-sm mb-0 app-pagination">
+                <li class="page-item #{not paginador.tieneAnterior ? 'disabled' : ''}">
+                    <h:commandLink action="#{paginador.primera}"
+                                   styleClass="page-link"
+                                   disabled="#{not paginador.tieneAnterior}"
+                                   title="Primera página"
+                                   pt:aria-label="Primera página">
+                        <f:ajax execute="@this" render="#{renderId}"/>
+                        <i class="bi bi-chevron-double-left"></i>
+                    </h:commandLink>
+                </li>
+                <li class="page-item #{not paginador.tieneAnterior ? 'disabled' : ''}">
+                    <h:commandLink action="#{paginador.anterior}"
+                                   styleClass="page-link"
+                                   disabled="#{not paginador.tieneAnterior}"
+                                   title="Página anterior"
+                                   pt:aria-label="Página anterior">
+                        <f:ajax execute="@this" render="#{renderId}"/>
+                        <i class="bi bi-chevron-left"></i>
+                    </h:commandLink>
+                </li>
+
+                <ui:repeat value="#{paginador.paginasVisibles}" var="numPag">
+                    <li class="page-item #{numPag eq paginador.paginaActual ? 'active' : ''}">
+                        <h:commandLink value="#{numPag}"
+                                       action="#{paginador.irAPagina(numPag)}"
+                                       styleClass="page-link"
+                                       disabled="#{numPag eq paginador.paginaActual}">
+                            <f:ajax execute="@this" render="#{renderId}"/>
+                        </h:commandLink>
+                    </li>
+                </ui:repeat>
+
+                <li class="page-item #{not paginador.tieneSiguiente ? 'disabled' : ''}">
+                    <h:commandLink action="#{paginador.siguiente}"
+                                   styleClass="page-link"
+                                   disabled="#{not paginador.tieneSiguiente}"
+                                   title="Página siguiente"
+                                   pt:aria-label="Página siguiente">
+                        <f:ajax execute="@this" render="#{renderId}"/>
+                        <i class="bi bi-chevron-right"></i>
+                    </h:commandLink>
+                </li>
+                <li class="page-item #{not paginador.tieneSiguiente ? 'disabled' : ''}">
+                    <h:commandLink action="#{paginador.ultima}"
+                                   styleClass="page-link"
+                                   disabled="#{not paginador.tieneSiguiente}"
+                                   title="Última página"
+                                   pt:aria-label="Última página">
+                        <f:ajax execute="@this" render="#{renderId}"/>
+                        <i class="bi bi-chevron-double-right"></i>
+                    </h:commandLink>
+                </li>
+            </ul>
+        </nav>
+    </h:panelGroup>
+</ui:composition>

@@ -22,13 +22,13 @@
             <!-- Filtros JSF por Categoría -->
             <h:form id="formFiltroCarta" styleClass="d-flex flex-wrap justify-content-center gap-2 mb-4">
                 <h:commandButton value="Todos los Platos" action="#{restauranteBean.filtrarCategoria('todos')}"
-                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'todos' ? 'btn-dark' : 'btn-outline-dark'}"/>
+                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'todos' ? 'btn-cds-navy' : 'btn-cds-outline-navy'}"/>
                 <h:commandButton value="Desayunos" action="#{restauranteBean.filtrarCategoria('desayuno')}"
-                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'desayuno' ? 'btn-warning text-dark' : 'btn-outline-dark'}"/>
+                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'desayuno' ? 'btn-cds-gold' : 'btn-cds-outline-navy'}"/>
                 <h:commandButton value="Almuerzos" action="#{restauranteBean.filtrarCategoria('almuerzo')}"
-                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'almuerzo' ? 'btn-warning text-dark' : 'btn-outline-dark'}"/>
+                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'almuerzo' ? 'btn-cds-gold' : 'btn-cds-outline-navy'}"/>
                 <h:commandButton value="Cenas" action="#{restauranteBean.filtrarCategoria('cena')}"
-                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'cena' ? 'btn-warning text-dark' : 'btn-outline-dark'}"/>
+                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'cena' ? 'btn-cds-gold' : 'btn-cds-outline-navy'}"/>
             </h:form>
 
             <!-- Detalle del Plato Seleccionado -->
@@ -79,13 +79,13 @@
                                         <h5 class="card-title fw-bold mb-0 text-dark">#{plato.titulo}</h5>
                                         <span class="fw-bold text-nowrap" style="color: #9b7a25;">S/ #{plato.precio}</span>
                                     </div>
-                                    <small class="text-primary fw-semibold mb-2">#{plato.precioTexto}</small>
+                                    <small class="cds-text-navy fw-semibold mb-2">#{plato.precioTexto}</small>
                                     <p class="card-text text-muted small flex-grow-1">#{plato.descripcion}</p>
                                     <p class="small text-muted fst-italic mb-3">#{plato.nota}</p>
                                     <div class="d-flex gap-2 mt-auto">
                                         <h:commandButton value="Ver Detalles" action="#{restauranteBean.verDetalle(plato)}"
-                                                         styleClass="btn btn-outline-dark btn-sm fw-semibold"/>
-                                        <h:link outcome="contacto.xhtml" styleClass="btn btn-sm fw-bold" style="background-color: #c7a44b; color: #1e2a3a;">
+                                                         styleClass="btn btn-cds-outline-navy btn-sm fw-semibold"/>
+                                        <h:link outcome="contacto.xhtml" styleClass="btn btn-cds-gold btn-sm">
                                             <f:param name="plato" value="#{plato.titulo}"/>
                                             Reservar Mesa
                                         </h:link>

@@ -1,12 +1,25 @@
+/* ==========================================================================
+   HOTEL WYNDHAM COSTA DEL SOL CHICLAYO — CORPORATE UI & NAVBAR STYLESHEET
+   Paleta oficial unificada con el Navbar:
+     Navy: #1e2a3a | Gold: #c7a44b | Cream: #f9e7c2
+   ========================================================================== */
+
 :root {
-    --cds-primary: #0a2540;
-    --cds-secondary: #c5a059;
-    --cds-accent: #2e5b88;
-    --cds-bg: #f8fafc;
+    --cds-navy: #1e2a3a;
+    --cds-navy-dark: #141d29;
+    --cds-navy-light: #2a3b52;
+    --cds-gold: #c7a44b;
+    --cds-gold-hover: #b38f38;
+    --cds-gold-light: #e0c170;
+    --cds-gold-subtle: #faf6eb;
+    --cds-gold-text: #8c6d1f;
+    --cds-cream: #f9e7c2;
+    --cds-bg: #f4f6f9;
+    --cds-border: #e2e8f0;
 }
 
 body {
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-family: 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif;
     background-color: var(--cds-bg);
     color: #334155;
     min-height: 100vh;
@@ -14,26 +27,363 @@ body {
     flex-direction: column;
 }
 
-.navbar-brand {
-    font-weight: 700;
-    letter-spacing: 0.5px;
+/* --------------------------------------------------------------------------
+   1. NAVBAR CORPORATIVA (.app-navbar) — Centrada, compacta y sin saltos de línea
+   -------------------------------------------------------------------------- */
+.app-navbar {
+    background-color: var(--cds-navy) !important;
+    border-bottom: 2px solid rgba(199, 164, 75, 0.35);
+    min-height: 64px;
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
 }
 
-.badge-costa {
-    background-color: var(--cds-secondary);
-    color: #fff;
+.app-brand {
+    flex-shrink: 0;
+    gap: 0.55rem;
+    text-decoration: none;
+    padding: 0;
+}
+
+.app-brand-icon {
+    color: var(--cds-gold);
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+.app-brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.08;
+}
+
+.app-brand-title {
+    color: var(--cds-cream);
+    font-weight: 700;
+    font-size: 0.88rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+}
+
+.app-brand-sub {
+    color: var(--cds-gold);
+    font-weight: 600;
+    font-size: 0.67rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.app-navbar .navbar-nav {
+    gap: 0.15rem;
+}
+
+.app-navbar .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: rgba(249, 231, 194, 0.85) !important;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.45rem;
+    transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.app-navbar .nav-link:hover,
+.app-navbar .nav-link:focus-visible {
+    color: var(--cds-cream) !important;
+    background-color: rgba(199, 164, 75, 0.14);
+}
+
+.app-navbar .nav-link.active {
+    color: #ffffff !important;
+    background-color: rgba(199, 164, 75, 0.18);
+    box-shadow: inset 0 -2px 0 var(--cds-gold);
     font-weight: 600;
 }
 
+.app-navbar .nav-link-operativo {
+    color: var(--cds-gold-light) !important;
+    font-weight: 600;
+}
+
+.app-navbar .nav-link-operativo:hover,
+.app-navbar .nav-link-operativo:focus-visible {
+    color: var(--cds-cream) !important;
+    background-color: rgba(199, 164, 75, 0.22);
+}
+
+.app-navbar .nav-link-operativo.active {
+    background-color: var(--cds-gold) !important;
+    color: var(--cds-navy) !important;
+    box-shadow: none;
+}
+
+.app-nav-divider {
+    width: 1px;
+    height: 22px;
+    background-color: rgba(199, 164, 75, 0.35);
+    margin: 0 0.35rem;
+    align-self: center;
+    flex-shrink: 0;
+}
+
+/* Ajuste compacto para laptops 1200px - 1399px: evita desbordes manteniendo todo en 1 fila */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+    .app-brand-title {
+        font-size: 0.8rem;
+    }
+
+    .app-navbar .nav-link {
+        font-size: 0.78rem;
+        padding: 0.4rem 0.46rem;
+        gap: 0.28rem;
+    }
+
+    .app-navbar .nav-link-publico i {
+        display: none;
+    }
+
+    .app-nav-divider {
+        margin: 0 0.2rem;
+    }
+}
+
+@media (max-width: 1199.98px) {
+    .app-navbar .navbar-collapse {
+        padding-top: 0.75rem;
+        padding-bottom: 0.5rem;
+        border-top: 1px solid rgba(199, 164, 75, 0.2);
+        margin-top: 0.5rem;
+    }
+
+    .app-navbar .nav-link {
+        width: 100%;
+        padding: 0.55rem 0.75rem;
+    }
+
+    .app-navbar .app-nav-user-wrap {
+        margin-top: 0.65rem;
+        padding-top: 0.65rem;
+        border-top: 1px solid rgba(199, 164, 75, 0.15);
+    }
+}
+
+.btn-cds-user {
+    background-color: rgba(199, 164, 75, 0.1);
+    border: 1px solid rgba(199, 164, 75, 0.7);
+    color: var(--cds-cream) !important;
+    border-radius: 0.5rem;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-cds-user:hover,
+.btn-cds-user:focus,
+.btn-cds-user.show {
+    background-color: rgba(199, 164, 75, 0.22);
+    border-color: var(--cds-gold);
+    color: #ffffff !important;
+}
+
+.btn-cds-user .user-name-label {
+    max-width: 145px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-navbar .dropdown-menu {
+    border: 1px solid rgba(199, 164, 75, 0.35);
+    border-radius: 0.6rem;
+    font-size: 0.875rem;
+}
+
+.app-navbar .dropdown-item:hover,
+.app-navbar .dropdown-item:focus {
+    background-color: var(--cds-gold-subtle);
+    color: var(--cds-navy);
+}
+
+/* --------------------------------------------------------------------------
+   2. COMPONENTES CORPORATIVOS UNIFICADOS (PALETA NAVY & GOLD)
+   -------------------------------------------------------------------------- */
+.cds-page-title {
+    color: var(--cds-navy) !important;
+    font-weight: 700;
+}
+
+.cds-icon-gold {
+    color: var(--cds-gold) !important;
+}
+
+.cds-text-navy {
+    color: var(--cds-navy) !important;
+}
+
+.cds-text-gold {
+    color: var(--cds-gold-text) !important;
+}
+
+/* Botones corporativos */
+.btn-cds-navy {
+    background-color: var(--cds-navy);
+    border-color: var(--cds-navy);
+    color: var(--cds-cream);
+}
+
+.btn-cds-navy:hover,
+.btn-cds-navy:focus {
+    background-color: var(--cds-navy-light);
+    border-color: var(--cds-navy-light);
+    color: #ffffff;
+}
+
+.btn-cds-gold {
+    background-color: var(--cds-gold);
+    border-color: var(--cds-gold);
+    color: var(--cds-navy);
+    font-weight: 700;
+}
+
+.btn-cds-gold:hover,
+.btn-cds-gold:focus {
+    background-color: var(--cds-gold-hover);
+    border-color: var(--cds-gold-hover);
+    color: var(--cds-navy-dark);
+}
+
+.btn-cds-outline-navy {
+    color: var(--cds-navy);
+    border-color: var(--cds-navy);
+    background-color: transparent;
+}
+
+.btn-cds-outline-navy:hover,
+.btn-cds-outline-navy:focus {
+    background-color: var(--cds-navy);
+    border-color: var(--cds-navy);
+    color: var(--cds-cream);
+}
+
+.btn-cds-outline-gold {
+    color: var(--cds-gold-text);
+    border-color: var(--cds-gold);
+    background-color: transparent;
+}
+
+.btn-cds-outline-gold:hover,
+.btn-cds-outline-gold:focus {
+    background-color: var(--cds-gold);
+    border-color: var(--cds-gold);
+    color: var(--cds-navy);
+}
+
+/* Botones de accion principal en Recepcion */
+.btn-cds-action {
+    background-color: var(--cds-navy);
+    border: 1px solid rgba(199, 164, 75, 0.45);
+    color: var(--cds-cream);
+    transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.btn-cds-action:hover,
+.btn-cds-action:focus {
+    background-color: var(--cds-navy-light);
+    border-color: var(--cds-gold);
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+.btn-cds-action .bi {
+    color: var(--cds-gold);
+}
+
+.btn-cds-action .badge {
+    background-color: var(--cds-gold);
+    color: var(--cds-navy);
+    font-weight: 700;
+}
+
+/* Badges corporativos */
+.badge-cds-navy {
+    background-color: var(--cds-navy) !important;
+    color: var(--cds-cream) !important;
+}
+
+.badge-cds-gold {
+    background-color: var(--cds-gold) !important;
+    color: var(--cds-navy) !important;
+    font-weight: 700;
+}
+
+.badge-cds-subtle {
+    background-color: var(--cds-gold-subtle) !important;
+    color: var(--cds-navy) !important;
+    border: 1px solid rgba(199, 164, 75, 0.45);
+}
+
+.badge-costa {
+    background-color: var(--cds-gold);
+    color: var(--cds-navy);
+    font-weight: 700;
+}
+
+/* Tarjetas y encabezados */
+.cds-card {
+    border: 1px solid var(--cds-border) !important;
+    border-radius: 0.75rem;
+    overflow: hidden;
+}
+
+.cds-card-header {
+    background-color: var(--cds-navy) !important;
+    color: var(--cds-cream) !important;
+    border-bottom: 2px solid var(--cds-gold) !important;
+}
+
+.cds-card-header .bi {
+    color: var(--cds-gold);
+}
+
+.cds-card-header-light {
+    background-color: #ffffff !important;
+    color: var(--cds-navy) !important;
+    border-bottom: 2px solid rgba(199, 164, 75, 0.45) !important;
+}
+
+/* KPIs y tarjetas estadisticas */
 .card-stat {
-    border: none;
+    border: 1px solid var(--cds-border);
     border-radius: 12px;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card-stat:hover {
     transform: translateY(-3px);
-    box-shadow: 0 10px 20px rgba(0,0,0,0.08) !important;
+    box-shadow: 0 10px 20px rgba(30, 42, 58, 0.1) !important;
+}
+
+.cds-kpi-navy {
+    border-left: 4px solid var(--cds-navy) !important;
+}
+
+.cds-kpi-gold {
+    border-left: 4px solid var(--cds-gold) !important;
+}
+
+.cds-kpi-success {
+    border-left: 4px solid #198754 !important;
+}
+
+.cds-kpi-slate {
+    border-left: 4px solid #475569 !important;
 }
 
 .stat-icon {
@@ -46,16 +396,90 @@ body {
     font-size: 1.5rem;
 }
 
+.cds-stat-icon-navy {
+    background-color: rgba(30, 42, 58, 0.1);
+    color: var(--cds-navy);
+}
+
+.cds-stat-icon-gold {
+    background-color: rgba(199, 164, 75, 0.18);
+    color: var(--cds-gold-text);
+}
+
+.cds-stat-icon-success {
+    background-color: rgba(25, 135, 84, 0.12);
+    color: #198754;
+}
+
+/* --------------------------------------------------------------------------
+   3. TABLAS CORPORATIVAS (.table-cds) Y PAGINADOR (.app-paginador)
+   -------------------------------------------------------------------------- */
+.table-cds thead th,
+.table-custom th {
+    background-color: #f1f4f8;
+    color: var(--cds-navy);
+    font-weight: 700;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 2px solid rgba(199, 164, 75, 0.55);
+    white-space: nowrap;
+}
+
+.table-cds tbody tr:hover {
+    background-color: rgba(199, 164, 75, 0.07);
+}
+
+.app-paginador {
+    background-color: #f8fafc;
+    border-top: 1px solid var(--cds-border);
+}
+
+.app-paginador-size {
+    width: auto;
+    min-width: 68px;
+    border-color: #cbd5e1;
+    color: var(--cds-navy);
+    font-weight: 600;
+}
+
+.app-paginador-size:focus {
+    border-color: var(--cds-gold);
+    box-shadow: 0 0 0 0.2rem rgba(199, 164, 75, 0.25);
+}
+
+.app-pagination .page-link {
+    color: var(--cds-navy);
+    border-color: #cbd5e1;
+    background-color: #ffffff;
+    font-weight: 500;
+}
+
+.app-pagination .page-link:hover {
+    background-color: var(--cds-gold-subtle);
+    border-color: var(--cds-gold);
+    color: var(--cds-navy);
+}
+
+.app-pagination .page-item.active .page-link {
+    background-color: var(--cds-navy);
+    border-color: var(--cds-navy);
+    color: var(--cds-cream);
+    font-weight: 700;
+}
+
+.app-pagination .page-item.disabled .page-link {
+    color: #94a3b8;
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+/* --------------------------------------------------------------------------
+   4. FOOTER
+   -------------------------------------------------------------------------- */
 .footer-utp {
-    background-color: #0f172a;
+    background-color: var(--cds-navy);
     color: #94a3b8;
     font-size: 0.875rem;
     margin-top: auto;
-}
-
-.table-custom th {
-    background-color: #f1f5f9;
-    color: #1e293b;
-    font-weight: 600;
-    font-size: 0.875rem;
 }

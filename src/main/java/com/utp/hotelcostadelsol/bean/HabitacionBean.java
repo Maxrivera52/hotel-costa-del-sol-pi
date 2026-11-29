@@ -1,5 +1,6 @@
 package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.config.ErrorSistema;
+import com.utp.hotelcostadelsol.config.PaginacionConfig;
 import com.utp.hotelcostadelsol.model.dto.BloqueoHabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
@@ -40,6 +41,10 @@ public class HabitacionBean implements Serializable {
     private List<TipoHabitacionDTO> listaTipos = new ArrayList<>();
     private List<TipoHabitacionDTO> todosTipos = new ArrayList<>();
     private List<BloqueoHabitacionDTO> bloqueosActivos = new ArrayList<>();
+
+    private final Paginador<HabitacionDTO> paginadorHabitaciones = new Paginador<>();
+    private final Paginador<TipoHabitacionDTO> paginadorTipos = new Paginador<>(PaginacionConfig.getCompactPageSize());
+    private final Paginador<BloqueoHabitacionDTO> paginadorBloqueos = new Paginador<>(PaginacionConfig.getCompactPageSize());
 
     private String filtroEstado = "";
     private Integer filtroTipo = 0;
@@ -90,6 +95,9 @@ public class HabitacionBean implements Serializable {
         this.listaTipos = habitacionService.listarTipos();
         this.todosTipos = habitacionService.listarTodosTipos();
         this.bloqueosActivos = habitacionService.listarBloqueosActivos();
+        this.paginadorHabitaciones.actualizar(this.listaHabitaciones);
+        this.paginadorTipos.actualizar(this.todosTipos);
+        this.paginadorBloqueos.actualizar(this.bloqueosActivos);
 
         Map<String, Integer> stats = habitacionService.obtenerResumenEstados();
         this.totalHabitaciones = stats.getOrDefault("TOTAL", 0);
@@ -100,6 +108,7 @@ public class HabitacionBean implements Serializable {
 
     public void filtrar() {
         this.listaHabitaciones = habitacionService.listarPorFiltro(filtroEstado, filtroTipo);
+        this.paginadorHabitaciones.reiniciar(this.listaHabitaciones);
         FacesContext fc = FacesContext.getCurrentInstance();
         if (fc != null) {
             fc.addMessage(null, new FacesMessage(
@@ -114,6 +123,7 @@ public class HabitacionBean implements Serializable {
         this.filtroEstado = "";
         this.filtroTipo = 0;
         cargarDatos();
+        this.paginadorHabitaciones.reiniciar(this.listaHabitaciones);
     }
 
     public void guardarHabitacion() {
@@ -358,6 +368,9 @@ public class HabitacionBean implements Serializable {
     }
 
     public List<HabitacionDTO> getListaHabitaciones() { return listaHabitaciones; }
+    public Paginador<HabitacionDTO> getPaginadorHabitaciones() { return paginadorHabitaciones; }
+    public Paginador<TipoHabitacionDTO> getPaginadorTipos() { return paginadorTipos; }
+    public Paginador<BloqueoHabitacionDTO> getPaginadorBloqueos() { return paginadorBloqueos; }
     public List<TipoHabitacionDTO> getListaTipos() { return listaTipos; }
     public List<TipoHabitacionDTO> getTodosTipos() { return todosTipos; }
     public List<BloqueoHabitacionDTO> getBloqueosActivos() { return bloqueosActivos; }

@@ -85,38 +85,49 @@
             <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
                 <section class="info-contacto">
                     <h2>Bandeja de Consultas Recibidas</h2>
-                    <h:form id="formBandejaContacto">
-                        <div class="table-responsive">
-                            <h:dataTable value="#{contactoBean.listaConsultas}" var="con" styleClass="table table-sm table-hover align-middle">
-                                <h:column><f:facet name="header">#</f:facet>#{con.idConsulta}</h:column>
-                                <h:column>
-                                    <f:facet name="header">Interesado</f:facet>
-                                    <strong>#{con.nombreCompleto}</strong>
-                                    <small class="d-block text-muted">#{con.email} | #{con.telefono}</small>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Interés</f:facet>
-                                    <div>#{not empty con.nombreTipoHabitacion ? con.nombreTipoHabitacion : 'Sin habitación específica'}</div>
-                                    <small class="text-muted">#{not empty con.tituloPaquete ? con.tituloPaquete : ''}</small>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Mensaje</f:facet>
-                                    <span>#{con.mensaje}</span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Estado</f:facet>
-                                    <span class="badge #{con.estado eq 'ATENDIDA' ? 'bg-success' : 'bg-warning text-dark'}">#{con.estado}</span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Acción</f:facet>
-                                    <h:commandButton value="Marcar Atendida"
-                                                     action="#{contactoBean.marcarAtendida(con)}"
-                                                     rendered="#{con.estado ne 'ATENDIDA'}"
-                                                     styleClass="btn btn-sm btn-outline-success"/>
-                                </h:column>
-                            </h:dataTable>
-                        </div>
-                    </h:form>
+                    <h:panelGroup id="panelBandejaContacto" layout="block" styleClass="card cds-card shadow-sm">
+                        <h:form id="formBandejaContacto">
+                            <h:panelGroup rendered="#{contactoBean.paginadorConsultas.vacio}">
+                                <div class="p-4 text-center text-muted">No hay consultas registradas.</div>
+                            </h:panelGroup>
+                            <h:panelGroup rendered="#{not contactoBean.paginadorConsultas.vacio}">
+                                <div class="table-responsive">
+                                    <h:dataTable value="#{contactoBean.paginadorConsultas.pagina}" var="con" styleClass="table table-sm table-hover table-cds align-middle mb-0">
+                                        <h:column><f:facet name="header">#</f:facet>#{con.idConsulta}</h:column>
+                                        <h:column>
+                                            <f:facet name="header">Interesado</f:facet>
+                                            <strong>#{con.nombreCompleto}</strong>
+                                            <small class="d-block text-muted">#{con.email} | #{con.telefono}</small>
+                                        </h:column>
+                                        <h:column>
+                                            <f:facet name="header">Interés</f:facet>
+                                            <div>#{not empty con.nombreTipoHabitacion ? con.nombreTipoHabitacion : 'Sin habitación específica'}</div>
+                                            <small class="text-muted">#{not empty con.tituloPaquete ? con.tituloPaquete : ''}</small>
+                                        </h:column>
+                                        <h:column>
+                                            <f:facet name="header">Mensaje</f:facet>
+                                            <span>#{con.mensaje}</span>
+                                        </h:column>
+                                        <h:column>
+                                            <f:facet name="header">Estado</f:facet>
+                                            <span class="badge #{con.estado eq 'ATENDIDA' ? 'bg-success' : 'badge-cds-gold'}">#{con.estado}</span>
+                                        </h:column>
+                                        <h:column>
+                                            <f:facet name="header">Acción</f:facet>
+                                            <h:commandButton value="Marcar Atendida"
+                                                             action="#{contactoBean.marcarAtendida(con)}"
+                                                             rendered="#{con.estado ne 'ATENDIDA'}"
+                                                             styleClass="btn btn-sm btn-outline-success"/>
+                                        </h:column>
+                                    </h:dataTable>
+                                </div>
+                                <ui:include src="/WEB-INF/templates/paginador.xhtml">
+                                    <ui:param name="paginador" value="#{contactoBean.paginadorConsultas}"/>
+                                    <ui:param name="renderId" value=":panelBandejaContacto"/>
+                                </ui:include>
+                            </h:panelGroup>
+                        </h:form>
+                    </h:panelGroup>
                 </section>
             </h:panelGroup>
 

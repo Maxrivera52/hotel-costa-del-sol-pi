@@ -1,5 +1,6 @@
 package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.config.ErrorSistema;
+import com.utp.hotelcostadelsol.config.PaginacionConfig;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.Rol;
@@ -13,6 +14,7 @@ import jakarta.inject.Named;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -24,6 +26,7 @@ public class UsuarioBean implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private List<UsuarioDTO> listaUsuarios = new ArrayList<>();
+    private final Paginador<UsuarioDTO> paginadorUsuarios = new Paginador<>();
     private String filtroTexto = "";
     private Integer filtroIdRol = 0;
     private String filtroEstado = "";
@@ -46,6 +49,7 @@ public class UsuarioBean implements Serializable {
     // Historial del cliente
     private UsuarioDTO usuarioHistorial;
     private List<ReservaDTO> historialReservas = new ArrayList<>();
+    private final Paginador<ReservaDTO> paginadorHistorial = new Paginador<>(PaginacionConfig.getCompactPageSize());
 
     private final UsuarioService usuarioService = new UsuarioService();
 
@@ -58,13 +62,16 @@ public class UsuarioBean implements Serializable {
         if (!tieneRolAdmin()) {
             // Los datos personales de las cuentas solo se cargan para el Administrador
             this.listaUsuarios = new ArrayList<>();
+            this.paginadorUsuarios.reiniciar(Collections.emptyList());
             return;
         }
         this.listaUsuarios = usuarioService.listarUsuarios(filtroTexto, filtroIdRol, filtroEstado);
+        this.paginadorUsuarios.actualizar(this.listaUsuarios);
     }
 
     public void filtrar() {
         cargarDatos();
+        this.paginadorUsuarios.irAPagina(1);
     }
 
     public void limpiarFiltros() {
@@ -72,6 +79,7 @@ public class UsuarioBean implements Serializable {
         this.filtroIdRol = 0;
         this.filtroEstado = "";
         cargarDatos();
+        this.paginadorUsuarios.irAPagina(1);
     }
 
     public void crearUsuario() {
@@ -181,11 +189,13 @@ public class UsuarioBean implements Serializable {
         List<ReservaDTO> historial = usuarioService.consultarHistorialReservasCliente(u.getIdUsuario());
         this.usuarioHistorial = u;
         this.historialReservas = historial;
+        this.paginadorHistorial.reiniciar(historial);
     }
 
     public void cerrarHistorial() {
         this.usuarioHistorial = null;
         this.historialReservas = new ArrayList<>();
+        this.paginadorHistorial.reiniciar(Collections.emptyList());
     }
 
     private void limpiarFormularioNuevo() {
@@ -220,6 +230,8 @@ public class UsuarioBean implements Serializable {
     }
 
     public List<UsuarioDTO> getListaUsuarios() { return listaUsuarios; }
+    public Paginador<UsuarioDTO> getPaginadorUsuarios() { return paginadorUsuarios; }
+    public Paginador<ReservaDTO> getPaginadorHistorial() { return paginadorHistorial; }
     public String getFiltroTexto() { return filtroTexto; }
     public void setFiltroTexto(String filtroTexto) { this.filtroTexto = filtroTexto; }
     public Integer getFiltroIdRol() { return filtroIdRol; }

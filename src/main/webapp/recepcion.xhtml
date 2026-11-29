@@ -11,12 +11,12 @@
         <div class="py-4">
             <div class="mb-4">
                 <div class="mb-1">
-                    <span class="badge #{loginBean.esAdmin ? 'bg-danger' : 'bg-primary'} px-3 py-1">
+                    <span class="badge #{loginBean.esAdmin ? 'badge-cds-navy' : 'badge-cds-gold'} px-3 py-1">
                         Acceso Autorizado RBAC: #{loginBean.esAdmin ? 'ADMINISTRADOR GENERAL' : 'RECEPCIÓN FRONT-DESK'}
                     </span>
                 </div>
-                <h2 class="fw-bold mb-1 text-dark">
-                    <i class="bi bi-key-fill text-warning me-2"></i> Operaciones de Recepción: Pagos, Check-in, Check-out y Auditoría
+                <h2 class="cds-page-title mb-1">
+                    <i class="bi bi-key-fill cds-icon-gold me-2"></i> Operaciones de Recepción: Pagos, Check-in, Check-out y Auditoría
                 </h2>
                 <p class="text-muted mb-0">
                     Control transaccional de estancias presenciales, huéspedes acompañantes, validación de pagos con saldo y bitácora con <strong>Logback (SLF4J)</strong>.
@@ -29,24 +29,24 @@
                  El contador indica cuántas reservas esperan esa operación y se actualiza tras cada una. -->
             <h:panelGroup id="panelAcciones" layout="block" styleClass="row g-3 mb-4">
                 <div class="col-md-4">
-                    <button type="button" class="btn btn-success w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
+                    <button type="button" class="btn btn-cds-action w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
                             data-bs-toggle="modal" data-bs-target="#modalPago">
                         <span class="text-start"><i class="bi bi-credit-card me-2"></i>1. Verificar pago / voucher</span>
-                        <span class="badge bg-light text-dark">#{recepcionBean.reservasPendientesPago.size()} con saldo</span>
+                        <span class="badge">#{recepcionBean.reservasPendientesPago.size()} con saldo</span>
                     </button>
                 </div>
                 <div class="col-md-4">
-                    <button type="button" class="btn btn-primary w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
+                    <button type="button" class="btn btn-cds-action w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
                             data-bs-toggle="modal" data-bs-target="#modalCheckin">
                         <span class="text-start"><i class="bi bi-door-open me-2"></i>2. Registrar check-in</span>
-                        <span class="badge bg-light text-dark">#{recepcionBean.reservasParaCheckin.size()} por llegar</span>
+                        <span class="badge">#{recepcionBean.reservasParaCheckin.size()} por llegar</span>
                     </button>
                 </div>
                 <div class="col-md-4">
-                    <button type="button" class="btn btn-dark w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
+                    <button type="button" class="btn btn-cds-action w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
                             data-bs-toggle="modal" data-bs-target="#modalCheckout">
                         <span class="text-start"><i class="bi bi-box-arrow-right me-2"></i>3. Registrar check-out</span>
-                        <span class="badge bg-light text-dark">#{recepcionBean.reservasEnCheckin.size()} en curso</span>
+                        <span class="badge">#{recepcionBean.reservasEnCheckin.size()} en curso</span>
                     </button>
                 </div>
             </h:panelGroup>
@@ -196,7 +196,7 @@
                                             </div>
                                             <div class="col-md-2">
                                                 <h:commandButton value="Agregar" action="#{recepcionBean.agregarAcompanante}"
-                                                                 styleClass="btn btn-outline-primary btn-sm w-100">
+                                                                 styleClass="btn btn-cds-outline-navy btn-sm w-100">
                                                     <f:ajax execute="@this acNombre acDocTipo acDocNumero" render="acompanantes :mensajes"/>
                                                 </h:commandButton>
                                             </div>
@@ -224,7 +224,7 @@
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <h:commandButton value="Ejecutar check-in y entregar llave" action="#{recepcionBean.procesarCheckin}"
-                                             styleClass="btn btn-primary fw-bold px-4" pt:data-modal-cerrar="modalCheckin"
+                                             styleClass="btn btn-cds-navy fw-bold px-4" pt:data-modal-cerrar="modalCheckin"
                                              disabled="#{empty recepcionBean.reservasParaCheckin or empty recepcionBean.habitacionesDisponibles}">
                                 <f:ajax execute="@form" render=":formPago :formCheckin :formCheckout :panelAcciones :panelRegistros :mensajes"/>
                             </h:commandButton>
@@ -268,7 +268,7 @@
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <h:commandButton value="Finalizar check-out y liberar habitación" action="#{recepcionBean.procesarCheckout}"
-                                             styleClass="btn btn-warning fw-bold text-dark px-4" pt:data-modal-cerrar="modalCheckout"
+                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalCheckout"
                                              disabled="#{empty recepcionBean.reservasEnCheckin}">
                                 <f:ajax execute="@form" render=":formPago :formCheckin :formCheckout :panelAcciones :panelRegistros :mensajes"/>
                             </h:commandButton>
@@ -281,121 +281,154 @@
             <h:panelGroup id="panelRegistros" layout="block">
                 <div class="row g-4 mb-4">
                     <div class="col-lg-7">
-                        <div class="card shadow-sm border-0 h-100">
-                            <div class="card-header bg-white py-3">
-                                <h6 class="fw-bold mb-0"><i class="bi bi-person-workspace text-primary me-2"></i> Control de Estancias (Check-in / Check-out)</h6>
+                        <div class="card cds-card shadow-sm h-100">
+                            <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
+                                <h6 class="fw-bold mb-0 cds-text-navy"><i class="bi bi-person-workspace cds-icon-gold me-2"></i> Control de Estancias (Check-in / Check-out)</h6>
+                                <span class="badge badge-cds-subtle">Total: #{recepcionBean.listaEstancias.size()}</span>
                             </div>
-                            <div class="card-body p-0">
-                                <div class="table-responsive">
-                                    <h:dataTable value="#{recepcionBean.listaEstancias}" var="est"
-                                                 styleClass="table table-sm table-hover align-middle mb-0">
-                                        <h:column>
-                                            <f:facet name="header">Reserva</f:facet>
-                                            <span class="fw-bold text-primary">#{est.codigoReserva}</span>
-                                        </h:column>
-                                        <h:column>
-                                            <f:facet name="header">Huéspedes</f:facet>
-                                            <div class="fw-semibold">#{est.nombreHuesped}</div>
-                                            <small class="text-muted">#{recepcionBean.obtenerResumenHuespedes(est.idReserva)}</small>
-                                        </h:column>
-                                        <h:column>
-                                            <f:facet name="header">Hab. / Llave</f:facet>
-                                            <span class="badge bg-dark">Hab. #{est.numeroHabitacion}</span>
-                                            <small class="text-muted ms-1">#{est.llaveAsignada}</small>
-                                        </h:column>
-                                        <h:column>
-                                            <f:facet name="header">Check-in / Check-out</f:facet>
-                                            <small class="d-block">In: #{est.checkinFormateado}</small>
-                                            <small class="d-block text-muted">Out: #{est.checkoutFormateado}</small>
-                                        </h:column>
-                                        <h:column>
-                                            <f:facet name="header">Extras</f:facet>
-                                            <span class="fw-semibold">S/ #{est.consumosAdicionales}</span>
-                                        </h:column>
-                                    </h:dataTable>
-                                </div>
-                            </div>
+                            <h:panelGroup id="panelTablaEstancias" layout="block" styleClass="card-body p-0">
+                                <h:form id="formEstanciasTabla">
+                                    <h:panelGroup rendered="#{recepcionBean.paginadorEstancias.vacio}">
+                                        <div class="p-4 text-center text-muted small">No se registran estancias aún.</div>
+                                    </h:panelGroup>
+                                    <h:panelGroup rendered="#{not recepcionBean.paginadorEstancias.vacio}">
+                                        <div class="table-responsive">
+                                            <h:dataTable value="#{recepcionBean.paginadorEstancias.pagina}" var="est"
+                                                         styleClass="table table-sm table-hover table-cds align-middle mb-0">
+                                                <h:column>
+                                                    <f:facet name="header">Reserva</f:facet>
+                                                    <span class="fw-bold cds-text-navy">#{est.codigoReserva}</span>
+                                                </h:column>
+                                                <h:column>
+                                                    <f:facet name="header">Huéspedes</f:facet>
+                                                    <div class="fw-semibold">#{est.nombreHuesped}</div>
+                                                    <small class="text-muted">#{recepcionBean.obtenerResumenHuespedes(est.idReserva)}</small>
+                                                </h:column>
+                                                <h:column>
+                                                    <f:facet name="header">Hab. / Llave</f:facet>
+                                                    <span class="badge badge-cds-navy">Hab. #{est.numeroHabitacion}</span>
+                                                    <small class="text-muted ms-1">#{est.llaveAsignada}</small>
+                                                </h:column>
+                                                <h:column>
+                                                    <f:facet name="header">Check-in / Check-out</f:facet>
+                                                    <small class="d-block">In: #{est.checkinFormateado}</small>
+                                                    <small class="d-block text-muted">Out: #{est.checkoutFormateado}</small>
+                                                </h:column>
+                                                <h:column>
+                                                    <f:facet name="header">Extras</f:facet>
+                                                    <span class="fw-semibold">S/ #{est.consumosAdicionales}</span>
+                                                </h:column>
+                                            </h:dataTable>
+                                        </div>
+                                        <ui:include src="/WEB-INF/templates/paginador.xhtml">
+                                            <ui:param name="paginador" value="#{recepcionBean.paginadorEstancias}"/>
+                                            <ui:param name="renderId" value=":panelTablaEstancias"/>
+                                        </ui:include>
+                                    </h:panelGroup>
+                                </h:form>
+                            </h:panelGroup>
                         </div>
                     </div>
 
                     <div class="col-lg-5">
-                        <div class="card shadow-sm border-0 h-100">
-                            <div class="card-header bg-white py-3">
-                                <h6 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff text-success me-2"></i> Pagos y Comprobantes Emitidos</h6>
+                        <div class="card cds-card shadow-sm h-100">
+                            <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
+                                <h6 class="fw-bold mb-0 cds-text-navy"><i class="bi bi-receipt-cutoff cds-icon-gold me-2"></i> Pagos y Comprobantes Emitidos</h6>
+                                <span class="badge badge-cds-subtle">Total: #{recepcionBean.listaPagos.size()}</span>
                             </div>
-                            <div class="card-body p-3">
+                            <h:panelGroup id="panelTablaPagos" layout="block" styleClass="card-body p-0">
                                 <!-- La descarga del comprobante es un envío normal (devuelve un archivo) -->
                                 <h:form id="formPagosTabla">
-                                    <div class="table-responsive">
-                                        <h:dataTable value="#{recepcionBean.listaPagos}" var="pag"
-                                                     styleClass="table table-sm table-hover align-middle mb-0">
-                                            <h:column>
-                                                <f:facet name="header">Reserva</f:facet>
-                                                <span class="fw-semibold">#{pag.codigoReserva}</span>
-                                            </h:column>
-                                            <h:column>
-                                                <f:facet name="header">Método / Op.</f:facet>
-                                                <div>#{pag.metodoPago}</div>
-                                                <small class="text-muted">#{pag.numeroOperacion}</small>
-                                            </h:column>
-                                            <h:column>
-                                                <f:facet name="header">Monto</f:facet>
-                                                <span class="fw-bold text-success">S/ #{pag.monto}</span>
-                                            </h:column>
-                                            <h:column>
-                                                <f:facet name="header">Comprobante PDF</f:facet>
-                                                <h:panelGroup rendered="#{not empty recepcionBean.comprobantesPorPago[pag.idPago]}">
-                                                    <h:commandButton value="#{recepcionBean.comprobantesPorPago[pag.idPago].numeroCompleto}"
-                                                                     action="#{recepcionBean.descargarComprobantePdf(recepcionBean.comprobantesPorPago[pag.idPago])}"
-                                                                     title="Descargar #{recepcionBean.comprobantesPorPago[pag.idPago].factura ? 'factura' : 'boleta'} en PDF"
-                                                                     styleClass="btn btn-sm #{recepcionBean.comprobantesPorPago[pag.idPago].factura ? 'btn-outline-dark' : 'btn-outline-success'}"/>
-                                                </h:panelGroup>
-                                                <h:outputText value="Sin comprobante" styleClass="text-muted small"
-                                                              rendered="#{empty recepcionBean.comprobantesPorPago[pag.idPago]}"/>
-                                            </h:column>
-                                        </h:dataTable>
-                                    </div>
+                                    <h:panelGroup rendered="#{recepcionBean.paginadorPagos.vacio}">
+                                        <div class="p-4 text-center text-muted small">No se registran pagos verificados.</div>
+                                    </h:panelGroup>
+                                    <h:panelGroup rendered="#{not recepcionBean.paginadorPagos.vacio}">
+                                        <div class="table-responsive">
+                                            <h:dataTable value="#{recepcionBean.paginadorPagos.pagina}" var="pag"
+                                                         styleClass="table table-sm table-hover table-cds align-middle mb-0">
+                                                <h:column>
+                                                    <f:facet name="header">Reserva</f:facet>
+                                                    <span class="fw-semibold cds-text-navy">#{pag.codigoReserva}</span>
+                                                </h:column>
+                                                <h:column>
+                                                    <f:facet name="header">Método / Op.</f:facet>
+                                                    <div>#{pag.metodoPago}</div>
+                                                    <small class="text-muted">#{pag.numeroOperacion}</small>
+                                                </h:column>
+                                                <h:column>
+                                                    <f:facet name="header">Monto</f:facet>
+                                                    <span class="fw-bold text-success">S/ #{pag.monto}</span>
+                                                </h:column>
+                                                <h:column>
+                                                    <f:facet name="header">Comprobante PDF</f:facet>
+                                                    <h:panelGroup rendered="#{not empty recepcionBean.comprobantesPorPago[pag.idPago]}">
+                                                        <h:commandButton value="#{recepcionBean.comprobantesPorPago[pag.idPago].numeroCompleto}"
+                                                                         action="#{recepcionBean.descargarComprobantePdf(recepcionBean.comprobantesPorPago[pag.idPago])}"
+                                                                         title="Descargar #{recepcionBean.comprobantesPorPago[pag.idPago].factura ? 'factura' : 'boleta'} en PDF"
+                                                                         styleClass="btn btn-sm #{recepcionBean.comprobantesPorPago[pag.idPago].factura ? 'btn-cds-outline-navy' : 'btn-outline-success'}"/>
+                                                    </h:panelGroup>
+                                                    <h:outputText value="Sin comprobante" styleClass="text-muted small"
+                                                                  rendered="#{empty recepcionBean.comprobantesPorPago[pag.idPago]}"/>
+                                                </h:column>
+                                            </h:dataTable>
+                                        </div>
+                                        <ui:include src="/WEB-INF/templates/paginador.xhtml">
+                                            <ui:param name="paginador" value="#{recepcionBean.paginadorPagos}"/>
+                                            <ui:param name="renderId" value=":panelTablaPagos"/>
+                                        </ui:include>
+                                    </h:panelGroup>
                                 </h:form>
-                            </div>
+                            </h:panelGroup>
                         </div>
                     </div>
                 </div>
 
                 <!-- Bitacora de Auditoria y Seguridad (Logback + AuditoriaDAO) -->
-                <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                        <h6 class="fw-bold mb-0 text-dark">
-                            <i class="bi bi-shield-check text-primary me-2"></i> Bitácora de Auditoría de Seguridad y Operaciones (Logback + PostgreSQL)
+                <div class="card cds-card shadow-sm">
+                    <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0 cds-text-navy">
+                            <i class="bi bi-shield-check cds-icon-gold me-2"></i> Bitácora de Auditoría de Seguridad y Operaciones (Logback + PostgreSQL)
                         </h6>
-                        <span class="badge bg-dark">Últimos eventos registrados</span>
+                        <span class="badge badge-cds-navy">Total eventos: #{recepcionBean.listaAuditoria.size()}</span>
                     </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <h:dataTable value="#{recepcionBean.listaAuditoria}" var="aud"
-                                         styleClass="table table-sm table-striped align-middle mb-0">
-                                <h:column>
-                                    <f:facet name="header">Fecha / Hora</f:facet>
-                                    <small class="text-muted">#{aud.fechaHoraFormateada}</small>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Módulo</f:facet>
-                                    <span class="badge bg-secondary">#{aud.modulo}</span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Acción</f:facet>
-                                    <code class="fw-bold">#{aud.accion}</code>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Usuario</f:facet>
-                                    <span class="fw-semibold">#{aud.username}</span>
-                                </h:column>
-                                <h:column>
-                                    <f:facet name="header">Descripción del Evento</f:facet>
-                                    #{aud.descripcion}
-                                </h:column>
-                            </h:dataTable>
-                        </div>
-                    </div>
+                    <h:panelGroup id="panelTablaAuditoria" layout="block" styleClass="card-body p-0">
+                        <h:form id="formAuditoriaTabla">
+                            <h:panelGroup rendered="#{recepcionBean.paginadorAuditoria.vacio}">
+                                <div class="p-4 text-center text-muted small">Sin eventos de auditoría registrados.</div>
+                            </h:panelGroup>
+                            <h:panelGroup rendered="#{not recepcionBean.paginadorAuditoria.vacio}">
+                                <div class="table-responsive">
+                                    <h:dataTable value="#{recepcionBean.paginadorAuditoria.pagina}" var="aud"
+                                                 styleClass="table table-sm table-striped table-cds align-middle mb-0">
+                                        <h:column>
+                                            <f:facet name="header">Fecha / Hora</f:facet>
+                                            <small class="text-muted">#{aud.fechaHoraFormateada}</small>
+                                        </h:column>
+                                        <h:column>
+                                            <f:facet name="header">Módulo</f:facet>
+                                            <span class="badge badge-cds-subtle">#{aud.modulo}</span>
+                                        </h:column>
+                                        <h:column>
+                                            <f:facet name="header">Acción</f:facet>
+                                            <code class="fw-bold cds-text-navy">#{aud.accion}</code>
+                                        </h:column>
+                                        <h:column>
+                                            <f:facet name="header">Usuario</f:facet>
+                                            <span class="fw-semibold">#{aud.username}</span>
+                                        </h:column>
+                                        <h:column>
+                                            <f:facet name="header">Descripción del Evento</f:facet>
+                                            #{aud.descripcion}
+                                        </h:column>
+                                    </h:dataTable>
+                                </div>
+                                <ui:include src="/WEB-INF/templates/paginador.xhtml">
+                                    <ui:param name="paginador" value="#{recepcionBean.paginadorAuditoria}"/>
+                                    <ui:param name="renderId" value=":panelTablaAuditoria"/>
+                                </ui:include>
+                            </h:panelGroup>
+                        </h:form>
+                    </h:panelGroup>
                 </div>
             </h:panelGroup>
         </div>

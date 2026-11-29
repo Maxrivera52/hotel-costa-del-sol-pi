@@ -41,19 +41,19 @@
         <!-- ===== PANEL EJECUTIVO Y KPIs (EXCLUSIVO PARA ADMIN Y RECEPCIÓN) ===== -->
         <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
             <div class="container my-5">
-                <div class="p-4 p-md-5 mb-4 rounded-3 text-white shadow-sm" style="background: linear-gradient(135deg, #0a2540 0%, #1e3a8a 100%);">
+                <div class="p-4 p-md-5 mb-4 rounded-3 text-white shadow-sm" style="background: linear-gradient(135deg, #1e2a3a 0%, #2a3b52 100%); border-bottom: 3px solid #c7a44b;">
                     <div class="container-fluid py-1">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                            <span class="badge bg-warning text-dark px-3 py-1 fw-bold">PANEL EJECUTIVO (#{loginBean.esAdmin ? 'ADMINISTRADOR' : 'RECEPCIÓN'})</span>
-                            <span class="badge bg-info text-dark px-3 py-1">MVC + TDD + DAO + SOLID</span>
+                            <span class="badge badge-cds-gold px-3 py-1">PANEL EJECUTIVO (#{loginBean.esAdmin ? 'ADMINISTRADOR' : 'RECEPCIÓN'})</span>
+                            <span class="badge badge-cds-subtle px-3 py-1">MVC + TDD + DAO + SOLID</span>
                             <span class="text-light-50 small">Google Guava • Apache POI • Apache Commons • Logback</span>
                         </div>
-                        <h2 class="fw-bold">Sistema de Gestión Hotelera — Control Operativo (70%)</h2>
+                        <h2 class="fw-bold" style="color: #f9e7c2;">Sistema de Gestión Hotelera — Control Operativo (70%)</h2>
                         <p class="col-md-10 fs-6 text-light-emphasis mb-3">
                             Plataforma empresarial para el Hotel Wyndham Costa del Sol Chiclayo. Integra gestión de inventario, cotizador dinámico de reservas, operaciones de recepción (Check-in/Check-out), exportación Excel con Apache POI y auditoría de seguridad RBAC.
                         </p>
                         <div class="d-flex flex-wrap gap-2">
-                            <h:link outcome="reservas.xhtml" styleClass="btn btn-warning fw-semibold px-4">
+                            <h:link outcome="reservas.xhtml" styleClass="btn btn-cds-gold px-4">
                                 <i class="bi bi-calendar2-check me-2"></i> Padrón de Reservas y Cotizador
                             </h:link>
                             <h:link outcome="recepcion.xhtml" styleClass="btn btn-light fw-semibold px-4">
@@ -66,8 +66,8 @@
                                 <h:link outcome="usuarios.xhtml" styleClass="btn btn-outline-warning px-4">
                                     <i class="bi bi-people me-2"></i> Usuarios y Clientes
                                 </h:link>
-                                <h:link outcome="reportes.xhtml" styleClass="btn btn-outline-info px-4">
-                                    <i class="bi bi-bar-chart-line me-2"></i> Reportes por Período
+                                <h:link outcome="reportes.xhtml" styleClass="btn btn-outline-light px-4">
+                                    <i class="bi bi-bar-chart-line me-2 cds-icon-gold"></i> Reportes por Período
                                 </h:link>
                             </h:panelGroup>
                         </div>
@@ -75,19 +75,19 @@
                 </div>
 
                 <!-- KPIs de Inventario y Reservas -->
-                <h3 class="fw-bold mb-3 text-dark">
-                    <i class="bi bi-speedometer2 text-primary me-2"></i> Indicadores Operativos en Tiempo Real
+                <h3 class="cds-page-title mb-3">
+                    <i class="bi bi-speedometer2 cds-icon-gold me-2"></i> Indicadores Operativos en Tiempo Real
                 </h3>
                 <div class="row g-3 mb-4">
                     <div class="col-12 col-sm-6 col-xl-3">
-                        <div class="card card-stat shadow-sm border-start border-primary border-4 p-3 bg-white">
+                        <div class="card card-stat shadow-sm cds-kpi-navy p-3 bg-white">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
                                     <span class="text-muted text-uppercase fw-semibold small">Total Habitaciones</span>
-                                    <h2 class="fw-bold my-1 text-primary">#{habitacionBean.totalHabitaciones}</h2>
+                                    <h2 class="fw-bold my-1 cds-text-navy">#{habitacionBean.totalHabitaciones}</h2>
                                     <small class="text-success fw-medium">#{habitacionBean.disponibles} disponibles ahora</small>
                                 </div>
-                                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                                <div class="stat-icon cds-stat-icon-navy">
                                     <i class="bi bi-door-open-fill"></i>
                                 </div>
                             </div>
@@ -95,14 +95,14 @@
                     </div>
 
                     <div class="col-12 col-sm-6 col-xl-3">
-                        <div class="card card-stat shadow-sm border-start border-success border-4 p-3 bg-white">
+                        <div class="card card-stat shadow-sm cds-kpi-success p-3 bg-white">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
                                     <span class="text-muted text-uppercase fw-semibold small">Reservas Registradas</span>
                                     <h2 class="fw-bold my-1 text-success">#{reservaBean.totalReservas}</h2>
                                     <small class="text-muted">#{reservaBean.confirmadas} confirmadas / #{reservaBean.pendientes} pendientes</small>
                                 </div>
-                                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                                <div class="stat-icon cds-stat-icon-success">
                                     <i class="bi bi-calendar-check-fill"></i>
                                 </div>
                             </div>
@@ -110,14 +110,14 @@
                     </div>
 
                     <div class="col-12 col-sm-6 col-xl-3">
-                        <div class="card card-stat shadow-sm border-start border-danger border-4 p-3 bg-white">
+                        <div class="card card-stat shadow-sm cds-kpi-slate p-3 bg-white">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
                                     <span class="text-muted text-uppercase fw-semibold small">Estancias en Curso</span>
-                                    <h2 class="fw-bold my-1 text-danger">#{reservaBean.enCheckin}</h2>
-                                    <small class="text-danger fw-medium">Huéspedes con Check-in activo</small>
+                                    <h2 class="fw-bold my-1 cds-text-navy">#{reservaBean.enCheckin}</h2>
+                                    <small class="cds-text-gold fw-medium">Huéspedes con Check-in activo</small>
                                 </div>
-                                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                                <div class="stat-icon cds-stat-icon-navy">
                                     <i class="bi bi-person-badge-fill"></i>
                                 </div>
                             </div>
@@ -125,14 +125,14 @@
                     </div>
 
                     <div class="col-12 col-sm-6 col-xl-3">
-                        <div class="card card-stat shadow-sm border-start border-warning border-4 p-3 bg-white">
+                        <div class="card card-stat shadow-sm cds-kpi-gold p-3 bg-white">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
                                     <span class="text-muted text-uppercase fw-semibold small">Ingresos Reservas</span>
-                                    <h2 class="fw-bold my-1 text-dark">S/ #{reservaBean.ingresosTotales}</h2>
+                                    <h2 class="fw-bold my-1 cds-text-gold">S/ #{reservaBean.ingresosTotales}</h2>
                                     <small class="text-muted">Facturación acumulada activa</small>
                                 </div>
-                                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                                <div class="stat-icon cds-stat-icon-gold">
                                     <i class="bi bi-cash-coin"></i>
                                 </div>
                             </div>
@@ -141,14 +141,14 @@
                 </div>
 
                 <!-- Librerías de Apoyo Java Incorporadas -->
-                <h4 class="fw-bold mb-3 text-dark">
-                    <i class="bi bi-boxes text-warning me-2"></i> Recursos Java y Arquitectura Integrada
+                <h4 class="cds-page-title mb-3">
+                    <i class="bi bi-boxes cds-icon-gold me-2"></i> Recursos Java y Arquitectura Integrada
                 </h4>
                 <div class="row g-4 mb-2">
                     <div class="col-md-3">
-                        <div class="card h-100 shadow-sm border-0">
+                        <div class="card cds-card h-100 shadow-sm">
                             <div class="card-body">
-                                <span class="badge bg-primary mb-2">3.1. Google Guava</span>
+                                <span class="badge badge-cds-navy mb-2">3.1. Google Guava</span>
                                 <h6 class="card-title fw-bold">Preconditions, Cache &amp; Immutable</h6>
                                 <p class="card-text text-muted small mb-0">
                                     Validaciones defensivas (<code>Preconditions</code>), caché en memoria para catálogo (<code>CacheBuilder</code>) y colecciones inmutables (<code>ImmutableList</code>).
@@ -157,7 +157,7 @@
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <div class="card h-100 shadow-sm border-0">
+                        <div class="card cds-card h-100 shadow-sm">
                             <div class="card-body">
                                 <span class="badge bg-success mb-2">3.2. Apache POI</span>
                                 <h6 class="card-title fw-bold">Reportes Excel (.xlsx)</h6>
@@ -168,9 +168,9 @@
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <div class="card h-100 shadow-sm border-0">
+                        <div class="card cds-card h-100 shadow-sm">
                             <div class="card-body">
-                                <span class="badge bg-warning text-dark mb-2">3.3. Apache Commons</span>
+                                <span class="badge badge-cds-gold mb-2">3.3. Apache Commons</span>
                                 <h6 class="card-title fw-bold">Lang3 &amp; Collections4</h6>
                                 <p class="card-text text-muted small mb-0">
                                     Saneamiento de cadenas con <code>StringUtils</code>, generación de códigos únicos <code>WYN-2026-XXXXXX</code> con <code>RandomStringUtils</code> y <code>CollectionUtils</code>.
@@ -179,7 +179,7 @@
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <div class="card h-100 shadow-sm border-0">
+                        <div class="card cds-card h-100 shadow-sm">
                             <div class="card-body">
                                 <span class="badge bg-dark mb-2">3.4. Logback + TDD</span>
                                 <h6 class="card-title fw-bold">SLF4J, SOLID y JUnit 5</h6>

@@ -40,6 +40,7 @@ public class ContactoBean implements Serializable {
     private List<TipoHabitacionDTO> listaTipos = new ArrayList<>();
     private List<PaqueteDTO> listaPaquetes = new ArrayList<>();
     private List<ConsultaContactoDTO> listaConsultas = new ArrayList<>();
+    private final Paginador<ConsultaContactoDTO> paginadorConsultas = new Paginador<>();
 
     @PostConstruct
     public void init() {
@@ -88,6 +89,7 @@ public class ContactoBean implements Serializable {
         this.listaConsultas = SesionUsuario.esPersonalOperativo(obtenerUsuarioSesion())
                 ? contactoService.listarConsultas()
                 : new ArrayList<>();
+        this.paginadorConsultas.actualizar(this.listaConsultas);
     }
 
     public void enviarConsulta() {
@@ -160,4 +162,5 @@ public class ContactoBean implements Serializable {
     public List<TipoHabitacionDTO> getListaTipos() { return listaTipos; }
     public List<PaqueteDTO> getListaPaquetes() { return listaPaquetes; }
     public List<ConsultaContactoDTO> getListaConsultas() { return listaConsultas; }
+    public Paginador<ConsultaContactoDTO> getPaginadorConsultas() { return paginadorConsultas; }
 }

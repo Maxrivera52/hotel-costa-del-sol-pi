@@ -1,5 +1,7 @@
 package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.config.ErrorSistema;
+import com.utp.hotelcostadelsol.model.dto.OcupacionTipoDTO;
+import com.utp.hotelcostadelsol.model.dto.PagoDTO;
 import com.utp.hotelcostadelsol.model.dto.ReporteIngresosResumenDTO;
 import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
@@ -15,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.io.OutputStream;
 import java.io.Serializable;
 import java.time.LocalDate;
+import java.util.Collections;
 
 /**
  * Managed Bean (@ViewScoped) para reportes gerenciales por periodo (CU12 / RF11 / RN09).
@@ -27,6 +30,8 @@ public class ReporteBean implements Serializable {
     private String fechaInicioStr;
     private String fechaFinStr;
     private ReporteIngresosResumenDTO resumen;
+    private final Paginador<OcupacionTipoDTO> paginadorOcupacion = new Paginador<>();
+    private final Paginador<PagoDTO> paginadorPagos = new Paginador<>();
 
     private final ReporteService reporteService = new ReporteService();
     private final IReporteExportService exportService = new ExcelExportService();
@@ -43,12 +48,21 @@ public class ReporteBean implements Serializable {
         if (!tieneRolAdmin()) {
             // Los reportes gerenciales solo se generan para el Administrador
             this.resumen = null;
+            this.paginadorOcupacion.reiniciar(Collections.emptyList());
+            this.paginadorPagos.reiniciar(Collections.emptyList());
             return;
         }
         try {
             LocalDate ini = LocalDate.parse(StringUtils.trimToEmpty(fechaInicioStr));
             LocalDate fin = LocalDate.parse(StringUtils.trimToEmpty(fechaFinStr));
             this.resumen = reporteService.generarReportePeriodo(ini, fin);
+            if (this.resumen != null) {
+                this.paginadorOcupacion.reiniciar(this.resumen.getOcupacionPorTipo());
+                this.paginadorPagos.reiniciar(this.resumen.getPagos());
+            } else {
+                this.paginadorOcupacion.reiniciar(Collections.emptyList());
+                this.paginadorPagos.reiniciar(Collections.emptyList());
+            }
         } catch (Exception e) {
             FacesContext fc = FacesContext.getCurrentInstance();
             if (fc != null) {
@@ -108,4 +122,6 @@ public class ReporteBean implements Serializable {
     public String getFechaFinStr() { return fechaFinStr; }
     public void setFechaFinStr(String fechaFinStr) { this.fechaFinStr = fechaFinStr; }
     public ReporteIngresosResumenDTO getResumen() { return resumen; }
+    public Paginador<OcupacionTipoDTO> getPaginadorOcupacion() { return paginadorOcupacion; }
+    public Paginador<PagoDTO> getPaginadorPagos() { return paginadorPagos; }
 }

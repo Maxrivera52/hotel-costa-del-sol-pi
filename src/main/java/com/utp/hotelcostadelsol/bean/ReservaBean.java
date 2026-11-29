@@ -1,5 +1,6 @@
 package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.config.ErrorSistema;
+import com.utp.hotelcostadelsol.config.PaginacionConfig;
 import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
 import com.utp.hotelcostadelsol.dao.UsuarioDAO;
 import com.utp.hotelcostadelsol.model.dto.ComprobanteDTO;
@@ -41,6 +42,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +59,8 @@ public class ReservaBean implements Serializable {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservaBean.class);
 
     private List<ReservaDTO> listaReservas = new ArrayList<>();
+    private final Paginador<ReservaDTO> paginadorReservas = new Paginador<>();
+    private final Paginador<DisponibilidadDTO> paginadorDisponibilidad = new Paginador<>(PaginacionConfig.getCompactPageSize());
     private List<TipoHabitacionDTO> listaTipos = new ArrayList<>();
     private List<HabitacionDTO> habitacionesDisponibles = new ArrayList<>();
     private List<PaqueteDTO> listaPaquetes = new ArrayList<>();
@@ -169,6 +173,7 @@ public class ReservaBean implements Serializable {
         if (sesion == null) {
             // Sin sesion no se expone ninguna reserva (defensa adicional al filtro de seguridad)
             this.listaReservas = new ArrayList<>();
+            this.paginadorReservas.reiniciar(Collections.emptyList());
             this.listaTipos = new ArrayList<>();
             this.habitacionesDisponibles = new ArrayList<>();
             this.listaPaquetes = new ArrayList<>();
@@ -196,6 +201,7 @@ public class ReservaBean implements Serializable {
                 (idClienteFiltro == null ? filtroTexto : null),
                 idClienteFiltro
         );
+        this.paginadorReservas.actualizar(this.listaReservas);
 
         for (ReservaDTO r : this.listaReservas) {
             if (r.getIdReserva() != null) {
@@ -237,6 +243,7 @@ public class ReservaBean implements Serializable {
             LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(busquedaCheckoutStr));
             int huesp = busquedaHuespedes != null ? busquedaHuespedes : 1;
             this.resultadosDisponibilidad = reservaService.consultarDisponibilidad(ci, co, huesp);
+            this.paginadorDisponibilidad.reiniciar(this.resultadosDisponibilidad);
             this.busquedaEjecutada = true;
 
             agregarMensaje(
@@ -248,6 +255,7 @@ public class ReservaBean implements Serializable {
             );
         } catch (Exception e) {
             this.resultadosDisponibilidad = new ArrayList<>();
+            this.paginadorDisponibilidad.reiniciar(Collections.emptyList());
             this.busquedaEjecutada = true;
             ErrorSistema.notificar("Error en Búsqueda", e);
         }
@@ -491,6 +499,7 @@ public class ReservaBean implements Serializable {
 
     public void filtrar() {
         cargarDatos();
+        this.paginadorReservas.irAPagina(1);
     }
 
     public void limpiarFiltros() {
@@ -499,6 +508,7 @@ public class ReservaBean implements Serializable {
         this.filtroFechaHastaStr = null;
         this.filtroTexto = null;
         cargarDatos();
+        this.paginadorReservas.irAPagina(1);
     }
 
     public void exportarExcel() {
@@ -597,6 +607,8 @@ public class ReservaBean implements Serializable {
     }
 
     public List<ReservaDTO> getListaReservas() { return listaReservas; }
+    public Paginador<ReservaDTO> getPaginadorReservas() { return paginadorReservas; }
+    public Paginador<DisponibilidadDTO> getPaginadorDisponibilidad() { return paginadorDisponibilidad; }
     public List<TipoHabitacionDTO> getListaTipos() { return listaTipos; }
     public List<HabitacionDTO> getHabitacionesDisponibles() { return habitacionesDisponibles; }
     public List<PaqueteDTO> getListaPaquetes() { return listaPaquetes; }

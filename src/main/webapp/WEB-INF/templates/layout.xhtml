@@ -21,63 +21,80 @@
 </h:head>
 <h:body>
     <!-- Navbar Institucional Unificada con Control por Roles (RBAC) -->
-    <nav class="navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color: #1e2a3a !important; border-bottom: 1px solid rgba(199, 164, 75, 0.25);">
-        <div class="container">
-            <h:link outcome="index.xhtml" styleClass="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-                <i class="bi bi-building fs-4" style="color: #c7a44b;"></i>
-                <span style="color: #f9e7c2; letter-spacing: 0.06em;">WYNDHAM COSTA DEL SOL <small class="fw-light fs-6" style="color: #c7a44b;">Chiclayo</small></span>
+    <nav class="navbar navbar-expand-xl navbar-dark sticky-top shadow-sm app-navbar">
+        <div class="container-fluid px-3 px-xxl-4">
+            <h:link outcome="index.xhtml" styleClass="navbar-brand d-flex align-items-center app-brand">
+                <i class="bi bi-building app-brand-icon"></i>
+                <span class="app-brand-text">
+                    <span class="app-brand-title">WYNDHAM COSTA DEL SOL</span>
+                    <span class="app-brand-sub">Chiclayo</span>
+                </span>
             </h:link>
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navCosta">
+            <button class="navbar-toggler border-warning" type="button" data-bs-toggle="collapse" data-bs-target="#navCosta"
+                    aria-controls="navCosta" aria-expanded="false" aria-label="Mostrar menú">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="navCosta">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
+                <ul class="navbar-nav mx-xl-auto align-items-xl-center mb-2 mb-xl-0">
                     <!-- Enlaces Públicos del Portal Hotelero -->
                     <li class="nav-item">
-                        <h:link outcome="index.xhtml" styleClass="nav-link">
-                            <i class="bi bi-house-door me-1"></i> Inicio
+                        <h:link outcome="index.xhtml"
+                                styleClass="nav-link nav-link-publico #{view.viewId eq '/index.xhtml' ? 'active' : ''}">
+                            <i class="bi bi-house-door"></i><span>Inicio</span>
                         </h:link>
                     </li>
                     <li class="nav-item">
-                        <h:link outcome="servicios.xhtml" styleClass="nav-link">
-                            <i class="bi bi-stars me-1"></i> Servicios
+                        <h:link outcome="servicios.xhtml"
+                                styleClass="nav-link nav-link-publico #{view.viewId eq '/servicios.xhtml' ? 'active' : ''}">
+                            <i class="bi bi-stars"></i><span>Servicios</span>
                         </h:link>
                     </li>
                     <li class="nav-item">
-                        <h:link outcome="paquetes.xhtml" styleClass="nav-link">
-                            <i class="bi bi-gift me-1"></i> Paquetes
+                        <h:link outcome="paquetes.xhtml"
+                                styleClass="nav-link nav-link-publico #{view.viewId eq '/paquetes.xhtml' ? 'active' : ''}">
+                            <i class="bi bi-gift"></i><span>Paquetes</span>
                         </h:link>
                     </li>
                     <li class="nav-item">
-                        <h:link outcome="restaurante.xhtml" styleClass="nav-link">
-                            <i class="bi bi-cup-hot me-1"></i> Restaurante
+                        <h:link outcome="restaurante.xhtml"
+                                styleClass="nav-link nav-link-publico #{view.viewId eq '/restaurante.xhtml' ? 'active' : ''}">
+                            <i class="bi bi-cup-hot"></i><span>Restaurante</span>
                         </h:link>
                     </li>
                     <li class="nav-item">
-                        <h:link outcome="acerca.xhtml" styleClass="nav-link">
-                            <i class="bi bi-info-circle me-1"></i> Acerca de
+                        <h:link outcome="acerca.xhtml"
+                                styleClass="nav-link nav-link-publico #{view.viewId eq '/acerca.xhtml' ? 'active' : ''}">
+                            <i class="bi bi-info-circle"></i><span>Acerca de</span>
                         </h:link>
                     </li>
                     <li class="nav-item">
-                        <h:link outcome="contacto.xhtml" styleClass="nav-link">
-                            <i class="bi bi-envelope me-1"></i> Contacto
+                        <h:link outcome="contacto.xhtml"
+                                styleClass="nav-link nav-link-publico #{view.viewId eq '/contacto.xhtml' ? 'active' : ''}">
+                            <i class="bi bi-envelope"></i><span>Contacto</span>
                         </h:link>
                     </li>
+
+                    <!-- Separador visual entre portal publico y modulos operativos -->
+                    <h:panelGroup rendered="#{loginBean.autenticado}">
+                        <li class="app-nav-divider d-none d-xl-block" aria-hidden="true"></li>
+                    </h:panelGroup>
 
                     <!-- Enlaces para Cliente Autenticado (ROLE_CLIENTE) -->
                     <h:panelGroup rendered="#{loginBean.esCliente}">
                         <li class="nav-item">
-                            <h:link outcome="habitaciones.xhtml" styleClass="nav-link text-warning">
-                                <i class="bi bi-door-open me-1"></i> Catálogo Habitaciones
+                            <h:link outcome="habitaciones.xhtml" title="Catálogo de Habitaciones"
+                                    styleClass="nav-link nav-link-operativo #{view.viewId eq '/habitaciones.xhtml' ? 'active' : ''}">
+                                <i class="bi bi-door-open"></i><span>Habitaciones</span>
                             </h:link>
                         </li>
                     </h:panelGroup>
                     <h:panelGroup rendered="#{loginBean.esCliente}">
                         <li class="nav-item">
-                            <h:link outcome="reservas.xhtml" styleClass="nav-link text-warning fw-semibold">
-                                <i class="bi bi-calendar2-check me-1"></i> Reservar / Mis Reservas
+                            <h:link outcome="reservas.xhtml" title="Reservar y Mis Reservas"
+                                    styleClass="nav-link nav-link-operativo #{view.viewId eq '/reservas.xhtml' ? 'active' : ''}">
+                                <i class="bi bi-calendar2-check"></i><span>Mis Reservas</span>
                             </h:link>
                         </li>
                     </h:panelGroup>
@@ -85,49 +102,55 @@
                     <!-- Enlaces para Personal Operativo: Recepcion (ROLE_RECEPCION) y Administrador (ROLE_ADMIN) -->
                     <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
                         <li class="nav-item">
-                            <h:link outcome="habitaciones.xhtml" styleClass="nav-link text-warning">
-                                <i class="bi bi-door-open me-1"></i> #{loginBean.esAdmin ? 'Gestión Habitaciones' : 'Inventario Habitaciones'}
+                            <h:link outcome="habitaciones.xhtml"
+                                    title="#{loginBean.esAdmin ? 'Gestión de Habitaciones' : 'Inventario de Habitaciones'}"
+                                    styleClass="nav-link nav-link-operativo #{view.viewId eq '/habitaciones.xhtml' ? 'active' : ''}">
+                                <i class="bi bi-door-open"></i><span>Habitaciones</span>
                             </h:link>
                         </li>
                     </h:panelGroup>
                     <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
                         <li class="nav-item">
-                            <h:link outcome="reservas.xhtml" styleClass="nav-link text-warning">
-                                <i class="bi bi-calendar2-check me-1"></i> Padrón Reservas
+                            <h:link outcome="reservas.xhtml" title="Padrón General de Reservas"
+                                    styleClass="nav-link nav-link-operativo #{view.viewId eq '/reservas.xhtml' ? 'active' : ''}">
+                                <i class="bi bi-calendar2-check"></i><span>Reservas</span>
                             </h:link>
                         </li>
                     </h:panelGroup>
                     <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
                         <li class="nav-item">
-                            <h:link outcome="recepcion.xhtml" styleClass="nav-link text-warning fw-semibold">
-                                <i class="bi bi-key me-1"></i> Recepción y Auditoría
+                            <h:link outcome="recepcion.xhtml" title="Recepción y Auditoría"
+                                    styleClass="nav-link nav-link-operativo #{view.viewId eq '/recepcion.xhtml' ? 'active' : ''}">
+                                <i class="bi bi-key"></i><span>Recepción</span>
                             </h:link>
                         </li>
                     </h:panelGroup>
                     <h:panelGroup rendered="#{loginBean.esAdmin}">
                         <li class="nav-item">
-                            <h:link outcome="usuarios.xhtml" styleClass="nav-link text-warning">
-                                <i class="bi bi-people me-1"></i> Usuarios
+                            <h:link outcome="usuarios.xhtml" title="Usuarios y Clientes"
+                                    styleClass="nav-link nav-link-operativo #{view.viewId eq '/usuarios.xhtml' ? 'active' : ''}">
+                                <i class="bi bi-people"></i><span>Usuarios</span>
                             </h:link>
                         </li>
                     </h:panelGroup>
                     <h:panelGroup rendered="#{loginBean.esAdmin}">
                         <li class="nav-item">
-                            <h:link outcome="reportes.xhtml" styleClass="nav-link text-warning">
-                                <i class="bi bi-bar-chart-line me-1"></i> Reportes
+                            <h:link outcome="reportes.xhtml" title="Reportes Gerenciales"
+                                    styleClass="nav-link nav-link-operativo #{view.viewId eq '/reportes.xhtml' ? 'active' : ''}">
+                                <i class="bi bi-bar-chart-line"></i><span>Reportes</span>
                             </h:link>
                         </li>
                     </h:panelGroup>
                 </ul>
 
                 <!-- Sección de Sesión de Usuario -->
-                <div class="d-flex align-items-center gap-3">
+                <div class="d-flex align-items-center gap-2 flex-shrink-0 app-nav-user-wrap">
                     <h:panelGroup rendered="#{loginBean.autenticado}">
                         <div class="dropdown">
-                            <button class="btn btn-outline-warning btn-sm dropdown-toggle d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown">
-                                <i class="bi bi-person-circle"></i>
-                                <span>#{loginBean.usuarioLogueado.nombreCompleto}</span>
-                                <span class="badge bg-warning text-dark ms-1">#{loginBean.esAdmin ? 'Admin' : (loginBean.esRecepcion ? 'Recepción' : 'Cliente')}</span>
+                            <button class="btn btn-sm dropdown-toggle d-flex align-items-center gap-2 btn-cds-user" type="button" data-bs-toggle="dropdown">
+                                <i class="bi bi-person-circle cds-icon-gold"></i>
+                                <span class="user-name-label" title="#{loginBean.usuarioLogueado.nombreCompleto}">#{loginBean.usuarioLogueado.nombreCompleto}</span>
+                                <span class="badge badge-cds-gold">#{loginBean.esAdmin ? 'Admin' : (loginBean.esRecepcion ? 'Recepción' : 'Cliente')}</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow">
                                 <!-- Opciones exclusivas según Rol -->
