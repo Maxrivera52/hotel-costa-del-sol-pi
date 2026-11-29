@@ -45,12 +45,10 @@
                     <div class="container-fluid py-1">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="badge badge-cds-gold px-3 py-1">PANEL EJECUTIVO (#{loginBean.esAdmin ? 'ADMINISTRADOR' : 'RECEPCIÓN'})</span>
-                            <span class="badge badge-cds-subtle px-3 py-1">MVC + TDD + DAO + SOLID</span>
-                            <span class="text-light-50 small">Google Guava • Apache POI • Apache Commons • Logback</span>
                         </div>
-                        <h2 class="fw-bold" style="color: #f9e7c2;">Sistema de Gestión Hotelera — Control Operativo (70%)</h2>
-                        <p class="col-md-10 fs-6 text-light-emphasis mb-3">
-                            Plataforma empresarial para el Hotel Wyndham Costa del Sol Chiclayo. Integra gestión de inventario, cotizador dinámico de reservas, operaciones de recepción (Check-in/Check-out), exportación Excel con Apache POI y auditoría de seguridad RBAC.
+                        <h2 class="fw-bold" style="color: #f9e7c2;">Sistema de Gestión Hotelera — Control Operativo</h2>
+                        <p class="col-md-10 fs-6 text-light opacity-75 mb-3">
+                            Plataforma de gestión del Hotel Wyndham Costa del Sol Chiclayo. Integra inventario de habitaciones, cotizador de reservas, operaciones de recepción (Check-in/Check-out), exportación a Excel y auditoría de seguridad.
                         </p>
                         <div class="d-flex flex-wrap gap-2">
                             <h:link outcome="reservas.xhtml" styleClass="btn btn-cds-gold px-4">
@@ -140,56 +138,6 @@
                     </div>
                 </div>
 
-                <!-- Librerías de Apoyo Java Incorporadas -->
-                <h4 class="cds-page-title mb-3">
-                    <i class="bi bi-boxes cds-icon-gold me-2"></i> Recursos Java y Arquitectura Integrada
-                </h4>
-                <div class="row g-4 mb-2">
-                    <div class="col-md-3">
-                        <div class="card cds-card h-100 shadow-sm">
-                            <div class="card-body">
-                                <span class="badge badge-cds-navy mb-2">3.1. Google Guava</span>
-                                <h6 class="card-title fw-bold">Preconditions, Cache &amp; Immutable</h6>
-                                <p class="card-text text-muted small mb-0">
-                                    Validaciones defensivas (<code>Preconditions</code>), caché en memoria para catálogo (<code>CacheBuilder</code>) y colecciones inmutables (<code>ImmutableList</code>).
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card cds-card h-100 shadow-sm">
-                            <div class="card-body">
-                                <span class="badge bg-success mb-2">3.2. Apache POI</span>
-                                <h6 class="card-title fw-bold">Reportes Excel (.xlsx)</h6>
-                                <p class="card-text text-muted small mb-0">
-                                    Generación dinámica de hojas de cálculo corporativas con <code>XSSFWorkbook</code> para exportar inventarios de habitaciones y reportes de reservas.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card cds-card h-100 shadow-sm">
-                            <div class="card-body">
-                                <span class="badge badge-cds-gold mb-2">3.3. Apache Commons</span>
-                                <h6 class="card-title fw-bold">Lang3 &amp; Collections4</h6>
-                                <p class="card-text text-muted small mb-0">
-                                    Saneamiento de cadenas con <code>StringUtils</code>, generación de códigos únicos <code>WYN-2026-XXXXXX</code> con <code>RandomStringUtils</code> y <code>CollectionUtils</code>.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card cds-card h-100 shadow-sm">
-                            <div class="card-body">
-                                <span class="badge bg-dark mb-2">3.4. Logback + TDD</span>
-                                <h6 class="card-title fw-bold">SLF4J, SOLID y JUnit 5</h6>
-                                <p class="card-text text-muted small mb-0">
-                                    Auditoría estructurada en consola y archivo rotativo con <code>Logback</code>, principios SOLID con interfaces DAO y pruebas unitarias con <code>JUnit 5 + Mockito</code>.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
                 <hr class="my-4"/>
             </div>
         </h:panelGroup>

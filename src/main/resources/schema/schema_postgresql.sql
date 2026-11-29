@@ -4,6 +4,11 @@
 -- Integrantes: Max Rivera, Miguel Suarez, Joel Cori, Piero
 -- ============================================================================
 
+-- Este archivo esta en UTF-8. Se declara para que las tildes y la "ñ" (textos y nombres de imagen como
+-- PaqueteCumpleañero.jpg) se guarden bien desde cualquier consola: en Windows, psql asume WIN1252
+-- cuando se ejecuta en una terminal y los guardaria danados.
+SET client_encoding = 'UTF8';
+
 DROP TABLE IF EXISTS consultas_contacto CASCADE;
 DROP TABLE IF EXISTS reserva_servicios_detalle CASCADE;
 DROP TABLE IF EXISTS servicios_adicionales CASCADE;
@@ -377,6 +382,6 @@ INSERT INTO comprobantes (id_pago, id_reserva, tipo, serie, numero, receptor_nom
 (3, 3, 'BOLETA', 'B001', 3, 'Joel Cori Alarcon', 'DNI', '70334455', 'Servicio de hospedaje - Reserva WYN-2026-P201GH - Habitacion Matrimonial Deluxe', 457.63, 82.37, 540.00, 2);
 
 INSERT INTO auditoria (id_usuario, modulo, accion, descripcion, ip_address) VALUES
-(1, 'SEGURIDAD', 'INIT_SYSTEM', 'Inicializacion de arquitectura MVC, DAO, SOLID y componentes del Proyecto Integrador', '127.0.0.1'),
+(1, 'SEGURIDAD', 'INIT_SYSTEM', 'Inicializacion del sistema y carga de datos iniciales', '127.0.0.1'),
 (2, 'RECEPCION', 'CHECK_IN', 'Check-in registrado para reserva WYN-2026-A102BC en habitacion 102', '192.168.1.15'),
 (2, 'RECEPCION', 'VERIFICAR_PAGO', 'Pago verificado por S/ 1040.00 para reserva WYN-2026-D401EF', '192.168.1.15');

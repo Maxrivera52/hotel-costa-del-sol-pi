@@ -121,7 +121,7 @@ public class ContactoBean implements Serializable {
         }
         UsuarioDTO sesion = obtenerUsuarioSesion();
         if (!SesionUsuario.esPersonalOperativo(sesion)) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado (RBAC)",
+            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado",
                     "Solo el personal operativo puede gestionar las consultas.");
             return;
         }

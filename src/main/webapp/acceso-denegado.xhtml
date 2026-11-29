@@ -14,12 +14,12 @@
                         <div class="mb-3">
                             <i class="bi bi-shield-exclamation text-danger" style="font-size: 4rem;"></i>
                         </div>
-                        <span class="badge bg-danger px-3 py-1 mb-2">HTTP 403 — Seguridad RBAC</span>
+                        <span class="badge bg-danger px-3 py-1 mb-2">Acceso restringido</span>
                         <h3 class="fw-bold text-dark mb-2">Acceso No Autorizado para su Rol</h3>
                         <p class="text-muted mb-4">
                             Su cuenta actual (<strong>#{loginBean.autenticado ? loginBean.usuarioLogueado.rolNombre : 'Visitante'}</strong>)
                             no posee los privilegios requeridos para acceder a este módulo operativo.
-                            El filtro de seguridad perimetral (<code>SecurityFilter</code>) ha registrado el evento.
+                            Este intento de acceso ha quedado registrado.
                         </p>
                         <div class="d-flex justify-content-center gap-2">
                             <h:link outcome="index.xhtml" styleClass="btn btn-cds-navy px-4 fw-semibold">

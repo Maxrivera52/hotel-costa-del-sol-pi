@@ -128,7 +128,7 @@ public class HabitacionBean implements Serializable {
 
     public void guardarHabitacion() {
         if (!tieneRolAdmin()) {
-            agregarMensajeError("Acceso Denegado (RBAC)", "Solo el rol Administrador puede registrar nuevas habitaciones.");
+            agregarMensajeError("Acceso Denegado", "Solo el rol Administrador puede registrar nuevas habitaciones.");
             return;
         }
         if (StringUtils.isBlank(nuevaHabitacion.getNumero())) {
@@ -205,7 +205,7 @@ public class HabitacionBean implements Serializable {
 
     public void cambiarEstado(HabitacionDTO hab, String nuevoEstado) {
         if (!tieneRolPersonalOperativo()) {
-            agregarMensajeError("Acceso Denegado (RBAC)", "No cuenta con permisos para modificar el estado de las habitaciones.");
+            agregarMensajeError("Acceso Denegado", "No cuenta con permisos para modificar el estado de las habitaciones.");
             return;
         }
         try {
@@ -285,7 +285,7 @@ public class HabitacionBean implements Serializable {
 
     public void exportarExcel() {
         if (!tieneRolPersonalOperativo()) {
-            agregarMensajeError("Acceso Denegado (RBAC)", "Solo el personal autorizado puede exportar el inventario Excel.");
+            agregarMensajeError("Acceso Denegado", "Solo el personal autorizado puede exportar el inventario Excel.");
             return;
         }
         try {

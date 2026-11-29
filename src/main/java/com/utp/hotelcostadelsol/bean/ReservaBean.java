@@ -511,7 +511,7 @@ public class ReservaBean implements Serializable {
 
     public void exportarExcel() {
         if (!SesionUsuario.esPersonalOperativo(obtenerUsuarioSesion())) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado (RBAC)",
+            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado",
                     "La exportación ejecutiva de reservas está reservada para Administración y Recepción.");
             return;
         }

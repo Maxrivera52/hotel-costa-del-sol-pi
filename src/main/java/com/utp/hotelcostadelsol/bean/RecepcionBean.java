@@ -329,7 +329,7 @@ public class RecepcionBean implements Serializable {
         }
         FacesContext fc = FacesContext.getCurrentInstance();
         if (fc != null) {
-            fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Acceso Denegado (RBAC)",
+            fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Acceso Denegado",
                     "Solo el personal de Recepción o Administración puede realizar esta operación."));
         }
         return true;
