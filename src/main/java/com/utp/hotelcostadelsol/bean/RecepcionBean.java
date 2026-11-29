@@ -9,6 +9,7 @@ import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
+import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.ComprobantePdfService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
 import com.utp.hotelcostadelsol.service.IComprobantePdfService;
@@ -86,6 +87,17 @@ public class RecepcionBean implements Serializable {
     }
 
     public void cargarDatos() {
+        if (!tieneRolPersonalOperativo()) {
+            // Sin rol operativo no se expone ningun dato de recepcion (defensa adicional al filtro)
+            this.reservasParaCheckin = new ArrayList<>();
+            this.reservasEnCheckin = new ArrayList<>();
+            this.reservasPendientesPago = new ArrayList<>();
+            this.habitacionesDisponibles = new ArrayList<>();
+            this.listaEstancias = new ArrayList<>();
+            this.listaPagos = new ArrayList<>();
+            this.listaAuditoria = new ArrayList<>();
+            return;
+        }
         List<ReservaDTO> todas = reservaService.listarTodas();
         for (ReservaDTO r : todas) {
             if (r.getIdReserva() != null) {
@@ -107,8 +119,12 @@ public class RecepcionBean implements Serializable {
                 .filter(r -> "CHECK_IN".equalsIgnoreCase(r.getEstado()))
                 .collect(Collectors.toList());
 
+        // Se puede cobrar toda reserva no cancelada que aun tenga saldo, incluidas las FINALIZADAS
+        // cuyo check-out dejo consumos por pagar. Las ya saldadas no se ofrecen para evitar cobros dobles.
         this.reservasPendientesPago = todas.stream()
-                .filter(r -> !"CANCELADA".equalsIgnoreCase(r.getEstado()) && !"FINALIZADA".equalsIgnoreCase(r.getEstado()))
+                .filter(r -> !"CANCELADA".equalsIgnoreCase(r.getEstado())
+                        && r.getSaldoPendiente() != null
+                        && r.getSaldoPendiente().compareTo(BigDecimal.ZERO) > 0)
                 .collect(Collectors.toList());
 
         this.habitacionesDisponibles = habitacionService.listarDisponibles();
@@ -118,6 +134,9 @@ public class RecepcionBean implements Serializable {
     }
 
     public void agregarAcompanante() {
+        if (!tieneRolPersonalOperativo()) {
+            return;
+        }
         if (StringUtils.isAnyBlank(acompananteNombre, acompananteDocNumero)) {
             FacesContext.getCurrentInstance().addMessage(null,
                     new FacesMessage(FacesMessage.SEVERITY_WARN, "Acompañante", "Ingrese nombre completo y número de documento."));
@@ -139,6 +158,9 @@ public class RecepcionBean implements Serializable {
     }
 
     public void procesarCheckin() {
+        if (denegarSiNoEsPersonalOperativo()) {
+            return;
+        }
         try {
             if (idReservaCheckin == null || idHabitacionCheckin == null) {
                 FacesContext.getCurrentInstance().addMessage(null,
@@ -167,6 +189,9 @@ public class RecepcionBean implements Serializable {
     }
 
     public void procesarCheckout() {
+        if (denegarSiNoEsPersonalOperativo()) {
+            return;
+        }
         try {
             if (idReservaCheckout == null) {
                 FacesContext.getCurrentInstance().addMessage(null,
@@ -191,6 +216,9 @@ public class RecepcionBean implements Serializable {
     }
 
     public void procesarPago() {
+        if (denegarSiNoEsPersonalOperativo()) {
+            return;
+        }
         try {
             if (idReservaPago == null) {
                 FacesContext.getCurrentInstance().addMessage(null,
@@ -213,7 +241,7 @@ public class RecepcionBean implements Serializable {
     }
 
     public String obtenerResumenHuespedes(Integer idReserva) {
-        if (idReserva == null || idReserva <= 0) {
+        if (!tieneRolPersonalOperativo() || idReserva == null || idReserva <= 0) {
             return "-";
         }
         List<HuespedEstanciaDTO> huespedes = recepcionService.listarHuespedesPorReserva(idReserva);
@@ -226,7 +254,7 @@ public class RecepcionBean implements Serializable {
     }
 
     public void descargarComprobantePdf(PagoDTO pag, boolean esFactura) {
-        if (pag == null || pag.getIdReserva() == null) {
+        if (denegarSiNoEsPersonalOperativo() || pag == null || pag.getIdReserva() == null) {
             return;
         }
         try {
@@ -259,15 +287,29 @@ public class RecepcionBean implements Serializable {
         }
     }
 
-    private int obtenerIdActor() {
-        FacesContext fc = FacesContext.getCurrentInstance();
-        if (fc != null && fc.getExternalContext() != null) {
-            Object user = fc.getExternalContext().getSessionMap().get(LoginBean.SESSION_USER_KEY);
-            if (user instanceof UsuarioDTO u && u.getIdUsuario() > 0) {
-                return u.getIdUsuario();
-            }
+    private boolean tieneRolPersonalOperativo() {
+        return SesionUsuario.esPersonalOperativo(SesionUsuario.actual());
+    }
+
+    private boolean denegarSiNoEsPersonalOperativo() {
+        if (tieneRolPersonalOperativo()) {
+            return false;
         }
-        return 2;
+        FacesContext fc = FacesContext.getCurrentInstance();
+        if (fc != null) {
+            fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Acceso Denegado (RBAC)",
+                    "Solo el personal de Recepción o Administración puede realizar esta operación."));
+        }
+        return true;
+    }
+
+    /** Solo se invoca tras validar el rol operativo, por lo que siempre existe un usuario en sesion. */
+    private int obtenerIdActor() {
+        UsuarioDTO u = SesionUsuario.actual();
+        if (u == null || u.getIdUsuario() <= 0) {
+            throw new IllegalStateException("La sesión expiró. Inicie sesión nuevamente.");
+        }
+        return u.getIdUsuario();
     }
 
     public List<ReservaDTO> getReservasParaCheckin() { return reservasParaCheckin; }

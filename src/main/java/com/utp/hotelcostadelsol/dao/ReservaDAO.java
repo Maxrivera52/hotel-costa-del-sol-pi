@@ -32,6 +32,20 @@ public class ReservaDAO implements IReservaDAO {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservaDAO.class);
     private static final List<ReservaDTO> MOCK_RESERVAS = new ArrayList<>();
 
+    private static final String SELECT_RESERVA =
+            "SELECT r.id_reserva, r.codigo_reserva, r.id_cliente, u.nombre_completo AS nombre_cliente, " +
+            "       r.id_tipo_habitacion, th.nombre AS nombre_tipo, r.id_habitacion, " +
+            "       COALESCE(h.numero, 'Sin asignar') AS numero_habitacion, " +
+            "       r.id_paquete, p.titulo AS titulo_paquete, " +
+            "       r.fecha_checkin, r.fecha_checkout, r.numero_huespedes, r.solicita_factura, " +
+            "       r.comentarios, r.precio_alojamiento, r.precio_servicios_extra, r.monto_total, " +
+            "       r.estado, r.origen, r.clave_idempotencia, r.fecha_creacion " +
+            "FROM reservas r " +
+            "JOIN usuarios u ON r.id_cliente = u.id_usuario " +
+            "JOIN tipos_habitacion th ON r.id_tipo_habitacion = th.id_tipo " +
+            "LEFT JOIN habitaciones h ON r.id_habitacion = h.id_habitacion " +
+            "LEFT JOIN paquetes p ON r.id_paquete = p.id_paquete ";
+
     static {
         MOCK_RESERVAS.add(new ReservaDTO(1, "WYN-2026-A102BC", 3, "Joel Cori Alarcón",
                 1, "Habitacion Simple Confort", 2, "102",
@@ -62,19 +76,7 @@ public class ReservaDAO implements IReservaDAO {
         }
 
         List<ReservaDTO> list = new ArrayList<>();
-        String sql = "SELECT r.id_reserva, r.codigo_reserva, r.id_cliente, u.nombre_completo AS nombre_cliente, " +
-                     "       r.id_tipo_habitacion, th.nombre AS nombre_tipo, r.id_habitacion, " +
-                     "       COALESCE(h.numero, 'Sin asignar') AS numero_habitacion, " +
-                     "       r.id_paquete, p.titulo AS titulo_paquete, " +
-                     "       r.fecha_checkin, r.fecha_checkout, r.numero_huespedes, r.solicita_factura, " +
-                     "       r.comentarios, r.precio_alojamiento, r.precio_servicios_extra, r.monto_total, " +
-                     "       r.estado, r.origen, r.clave_idempotencia, r.fecha_creacion " +
-                     "FROM reservas r " +
-                     "JOIN usuarios u ON r.id_cliente = u.id_usuario " +
-                     "JOIN tipos_habitacion th ON r.id_tipo_habitacion = th.id_tipo " +
-                     "LEFT JOIN habitaciones h ON r.id_habitacion = h.id_habitacion " +
-                     "LEFT JOIN paquetes p ON r.id_paquete = p.id_paquete " +
-                     "ORDER BY r.fecha_creacion DESC, r.id_reserva DESC";
+        String sql = SELECT_RESERVA + "ORDER BY r.fecha_creacion DESC, r.id_reserva DESC";
 
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -92,9 +94,27 @@ public class ReservaDAO implements IReservaDAO {
 
     @Override
     public Optional<ReservaDTO> findById(int idReserva) {
-        return findAll().stream()
-                .filter(r -> r.getIdReserva() != null && r.getIdReserva() == idReserva)
-                .findFirst();
+        if (!DatabaseConfig.isDbAvailable()) {
+            return MOCK_RESERVAS.stream()
+                    .filter(r -> r.getIdReserva() != null && r.getIdReserva() == idReserva)
+                    .findFirst();
+        }
+
+        // Consulta por clave primaria: evita cargar toda la tabla por cada reserva consultada
+        String sql = SELECT_RESERVA + "WHERE r.id_reserva = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idReserva);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            LOGGER.error("Error al buscar reserva ID={}: {}", idReserva, e.getMessage());
+            throw new RuntimeException("No se pudo consultar la reserva.", e);
+        }
+        return Optional.empty();
     }
 
     @Override
@@ -120,19 +140,7 @@ public class ReservaDAO implements IReservaDAO {
                     .findFirst();
         }
 
-        String sql = "SELECT r.id_reserva, r.codigo_reserva, r.id_cliente, u.nombre_completo AS nombre_cliente, " +
-                     "       r.id_tipo_habitacion, th.nombre AS nombre_tipo, r.id_habitacion, " +
-                     "       COALESCE(h.numero, 'Sin asignar') AS numero_habitacion, " +
-                     "       r.id_paquete, p.titulo AS titulo_paquete, " +
-                     "       r.fecha_checkin, r.fecha_checkout, r.numero_huespedes, r.solicita_factura, " +
-                     "       r.comentarios, r.precio_alojamiento, r.precio_servicios_extra, r.monto_total, " +
-                     "       r.estado, r.origen, r.clave_idempotencia, r.fecha_creacion " +
-                     "FROM reservas r " +
-                     "JOIN usuarios u ON r.id_cliente = u.id_usuario " +
-                     "JOIN tipos_habitacion th ON r.id_tipo_habitacion = th.id_tipo " +
-                     "LEFT JOIN habitaciones h ON r.id_habitacion = h.id_habitacion " +
-                     "LEFT JOIN paquetes p ON r.id_paquete = p.id_paquete " +
-                     "WHERE r.clave_idempotencia = ? LIMIT 1";
+        String sql = SELECT_RESERVA + "WHERE r.clave_idempotencia = ? LIMIT 1";
 
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -288,9 +296,31 @@ public class ReservaDAO implements IReservaDAO {
     }
 
     @Override
+    public void bloquearTipoHabitacion(int idTipoHabitacion) {
+        if (!DatabaseConfig.isDbAvailable()) {
+            return;
+        }
+        // Dentro de una transaccion el bloqueo se mantiene hasta el commit/rollback, por lo que
+        // la validacion de cupo y el INSERT/UPDATE posteriores quedan serializados por categoria.
+        String sql = "SELECT id_tipo FROM tipos_habitacion WHERE id_tipo = ? FOR UPDATE";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idTipoHabitacion);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+            }
+        } catch (SQLException e) {
+            LOGGER.error("Error al bloquear la categoria {}: {}", idTipoHabitacion, e.getMessage());
+            throw new RuntimeException("No se pudo reservar el cupo de la categoria.", e);
+        }
+    }
+
+    @Override
     public ReservaDTO save(ReservaDTO reserva) {
         Preconditions.checkNotNull(reserva, "ReservaDTO no puede ser nulo");
         Preconditions.checkArgument(StringUtils.isNotBlank(reserva.getCodigoReserva()), "Codigo de reserva obligatorio");
+        Preconditions.checkArgument(reserva.getIdCliente() != null && reserva.getIdCliente() > 0,
+                "La reserva debe tener un cliente titular");
 
         if (!DatabaseConfig.isDbAvailable()) {
             int nextId = MOCK_RESERVAS.stream()
@@ -329,7 +359,7 @@ public class ReservaDAO implements IReservaDAO {
 
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
                 ps.setString(1, reserva.getCodigoReserva());
-                ps.setInt(2, reserva.getIdCliente() != null ? reserva.getIdCliente() : 3);
+                ps.setInt(2, reserva.getIdCliente());
                 ps.setInt(3, reserva.getIdTipoHabitacion());
                 if (reserva.getIdHabitacion() != null && reserva.getIdHabitacion() > 0) {
                     ps.setInt(4, reserva.getIdHabitacion());

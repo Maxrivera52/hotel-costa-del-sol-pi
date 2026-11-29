@@ -129,4 +129,80 @@ class AuthServiceTest {
         verify(usuarioDAO).actualizarPassword(eq(3), anyString());
         verify(auditoriaDAO).registrarEvento(any());
     }
+
+    @org.junit.jupiter.api.AfterEach
+    void clearRequestContext() {
+        com.utp.hotelcostadelsol.security.AuditRequestContext.clear();
+    }
+
+    @Test
+    @DisplayName("El login compara la contrasena tal como se escribio, igual que el registro")
+    void shouldNotTrimPasswordAtLogin() {
+        when(usuarioDAO.validarCredenciales("cliente", " clave con espacios ")).thenReturn(Optional.empty());
+
+        authService.autenticar("cliente", " clave con espacios ");
+
+        verify(usuarioDAO).validarCredenciales("cliente", " clave con espacios ");
+    }
+
+    @Test
+    @DisplayName("Debe rechazar un nombre de usuario con forma de correo para que no suplante el correo de otra cuenta")
+    void shouldRejectUsernameThatLooksLikeEmail() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> authService.registrarCliente(
+                "Ana Perez", "DNI", "70889902", "ana@correo.com", "999888777", "joel@correo.com", "clave123"
+        ));
+        assertTrue(ex.getMessage().toLowerCase().contains("usuario"));
+        verify(usuarioDAO, never()).registrarCliente(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("El perfil no reporta exito si la nueva contrasena no se guardo")
+    void shouldFailProfileUpdateWhenPasswordIsNotSaved() {
+        UsuarioDTO actual = new UsuarioDTO(3, 3, "ROLE_CLIENTE", "Cliente Huesped",
+                "cliente", "Joel Cori", "joel@correo.com", "ACTIVO");
+        actual.setPasswordHash(PasswordEncoder.hashPassword("actual123"));
+        when(usuarioDAO.findById(3)).thenReturn(Optional.of(actual));
+        when(usuarioDAO.actualizarPerfil(any(UsuarioDTO.class))).thenReturn(true);
+        when(usuarioDAO.actualizarPassword(eq(3), anyString())).thenReturn(false);
+
+        assertThrows(IllegalStateException.class, () -> authService.actualizarPerfil(
+                3, "Joel Cori", "DNI", "70334455", "joel@correo.com", "987654323", "actual123", "nueva456"
+        ));
+    }
+
+    @Test
+    @DisplayName("Los intentos fallidos desde una direccion no bloquean al titular que entra desde otra")
+    void shouldNotLockAccountForOtherAddresses() {
+        UsuarioDTO admin = new UsuarioDTO(1, 1, "ROLE_ADMIN", "Administrador General",
+                "admin", "Max Rivera", "admin@hotel.com", "ACTIVO");
+        when(usuarioDAO.validarCredenciales("admin", "wrong")).thenReturn(Optional.empty());
+        when(usuarioDAO.validarCredenciales("admin", "admin123")).thenReturn(Optional.of(admin));
+
+        com.utp.hotelcostadelsol.security.AuditRequestContext.setClientIp("203.0.113.9");
+        for (int i = 0; i < 5; i++) {
+            assertNull(authService.autenticar("admin", "wrong"));
+        }
+        assertThrows(IllegalStateException.class, () -> authService.autenticar("admin", "admin123"));
+
+        com.utp.hotelcostadelsol.security.AuditRequestContext.setClientIp("198.51.100.20");
+        assertNotNull(authService.autenticar("admin", "admin123"));
+    }
+
+    @Test
+    @DisplayName("Usuario y correo de una misma cuenta comparten el contador de intentos")
+    void shouldCountUsernameAndEmailAgainstSameAccount() {
+        when(usuarioDAO.findIdByIdentificador("admin")).thenReturn(Optional.of(1));
+        when(usuarioDAO.findIdByIdentificador("admin@hotel.com")).thenReturn(Optional.of(1));
+        when(usuarioDAO.validarCredenciales(anyString(), anyString())).thenReturn(Optional.empty());
+
+        for (int i = 0; i < 3; i++) {
+            assertNull(authService.autenticar("admin", "wrong"));
+        }
+        for (int i = 0; i < 2; i++) {
+            assertNull(authService.autenticar("admin@hotel.com", "wrong"));
+        }
+
+        assertThrows(IllegalStateException.class, () -> authService.autenticar("admin@hotel.com", "wrong"));
+        assertThrows(IllegalStateException.class, () -> authService.autenticar("admin", "wrong"));
+    }
 }

@@ -15,6 +15,7 @@ import com.utp.hotelcostadelsol.model.dto.ServicioAdicionalDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.Rol;
+import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.CatalogoComercialService;
 import com.utp.hotelcostadelsol.service.ComprobantePdfService;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
@@ -23,6 +24,7 @@ import com.utp.hotelcostadelsol.service.IComprobantePdfService;
 import com.utp.hotelcostadelsol.service.IReporteExportService;
 import com.utp.hotelcostadelsol.service.RecepcionService;
 import com.utp.hotelcostadelsol.service.ReservaService;
+import com.utp.hotelcostadelsol.service.UsuarioService;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.ExternalContext;
@@ -58,6 +60,8 @@ public class ReservaBean implements Serializable {
     private List<PaqueteDTO> listaPaquetes;
     private List<ServicioAdicionalDTO> listaServiciosAdicionales;
     private List<String> serviciosSeleccionadosIds = new ArrayList<>();
+    /** Clientes activos entre los que el personal operativo elige al titular de la reserva. */
+    private List<UsuarioDTO> listaClientes = new ArrayList<>();
 
     // Buscador de disponibilidad (CU04)
     private String busquedaCheckinStr;
@@ -102,6 +106,7 @@ public class ReservaBean implements Serializable {
     private final IReporteExportService exportService = new ExcelExportService();
     private final IComprobantePdfService pdfService = new ComprobantePdfService();
     private final IUsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioService usuarioService = new UsuarioService();
 
     @PostConstruct
     public void init() {
@@ -140,8 +145,9 @@ public class ReservaBean implements Serializable {
             this.nuevaReserva.setNombreCliente(sesion.getNombreCompleto());
             this.nuevaReserva.setOrigen("WEB");
         } else {
-            this.nuevaReserva.setIdCliente(3);
-            this.nuevaReserva.setNombreCliente("Joel Cori Alarcón");
+            // El personal operativo debe elegir expresamente al cliente titular
+            this.nuevaReserva.setIdCliente(null);
+            this.nuevaReserva.setNombreCliente(null);
             this.nuevaReserva.setOrigen("RECEPCION");
         }
         this.nuevaReserva.setIdTipoHabitacion(2);
@@ -155,7 +161,26 @@ public class ReservaBean implements Serializable {
 
     public void cargarDatos() {
         UsuarioDTO sesion = obtenerUsuarioSesion();
-        Integer idClienteFiltro = (sesion != null && esRolCliente(sesion)) ? sesion.getIdUsuario() : null;
+        if (sesion == null) {
+            // Sin sesion no se expone ninguna reserva (defensa adicional al filtro de seguridad)
+            this.listaReservas = new ArrayList<>();
+            this.listaTipos = new ArrayList<>();
+            this.habitacionesDisponibles = new ArrayList<>();
+            this.listaPaquetes = new ArrayList<>();
+            this.listaServiciosAdicionales = new ArrayList<>();
+            this.listaClientes = new ArrayList<>();
+            this.totalReservas = 0;
+            this.pendientes = 0;
+            this.confirmadas = 0;
+            this.enCheckin = 0;
+            this.ingresosTotales = BigDecimal.ZERO;
+            return;
+        }
+        boolean esStaff = SesionUsuario.esPersonalOperativo(sesion);
+        Integer idClienteFiltro = esStaff ? null : sesion.getIdUsuario();
+        this.listaClientes = esStaff
+                ? usuarioService.listarUsuarios("", Rol.ROLE_CLIENTE.getIdRol(), "ACTIVO")
+                : new ArrayList<>();
 
         LocalDate desde = parseOptionalDate(filtroFechaDesdeStr);
         LocalDate hasta = parseOptionalDate(filtroFechaHastaStr);
@@ -191,6 +216,9 @@ public class ReservaBean implements Serializable {
     }
 
     public void buscarDisponibilidad() {
+        if (denegarSinSesion()) {
+            return;
+        }
         try {
             LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(busquedaCheckinStr));
             LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(busquedaCheckoutStr));
@@ -220,8 +248,7 @@ public class ReservaBean implements Serializable {
         this.fechaCheckoutStr = this.busquedaCheckoutStr;
         this.nuevaReserva.setIdTipoHabitacion(item.getIdTipo());
         this.nuevaReserva.setNumeroHuespedes(this.busquedaHuespedes != null ? this.busquedaHuespedes : 1);
-        UsuarioDTO sesion = obtenerUsuarioSesion();
-        if (sesion == null || !esRolCliente(sesion)) {
+        if (SesionUsuario.esPersonalOperativo(obtenerUsuarioSesion())) {
             this.nuevaReserva.setIdHabitacion(item.getIdHabitacion());
         }
         cotizar();
@@ -247,6 +274,9 @@ public class ReservaBean implements Serializable {
     }
 
     public void guardarReserva() {
+        if (denegarSinSesion()) {
+            return;
+        }
         try {
             LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(fechaCheckinStr));
             LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(fechaCheckoutStr));
@@ -254,7 +284,17 @@ public class ReservaBean implements Serializable {
             nuevaReserva.setFechaCheckout(co);
 
             UsuarioDTO sesion = obtenerUsuarioSesion();
-            if (sesion != null && esRolCliente(sesion)) {
+            if (SesionUsuario.esPersonalOperativo(sesion)) {
+                // La reserva queda a nombre del cliente elegido, nunca de una cuenta por defecto
+                Integer idTitular = nuevaReserva.getIdCliente();
+                if (idTitular == null || idTitular <= 0) {
+                    throw new IllegalArgumentException("Debe seleccionar el cliente titular de la reserva.");
+                }
+                UsuarioDTO titular = usuarioDAO.findById(idTitular)
+                        .filter(u -> SesionUsuario.esCliente(u) && "ACTIVO".equalsIgnoreCase(u.getEstado()))
+                        .orElseThrow(() -> new IllegalArgumentException("El cliente seleccionado no existe o no está activo."));
+                nuevaReserva.setNombreCliente(titular.getNombreCompleto());
+            } else {
                 nuevaReserva.setIdCliente(sesion.getIdUsuario());
                 nuevaReserva.setNombreCliente(sesion.getNombreCompleto());
                 nuevaReserva.setOrigen("WEB");
@@ -292,7 +332,7 @@ public class ReservaBean implements Serializable {
     }
 
     public void seleccionarParaEditar(ReservaDTO res) {
-        if (res == null) {
+        if (res == null || !puedeOperarSobre(res, "Solo puede modificar sus propias reservas.")) {
             return;
         }
         ReservaDTO copia = new ReservaDTO();
@@ -316,10 +356,13 @@ public class ReservaBean implements Serializable {
         if (reservaEnEdicion == null || reservaEnEdicion.getIdReserva() == null) {
             return;
         }
+        if (denegarSinSesion()) {
+            return;
+        }
         try {
             UsuarioDTO sesion = obtenerUsuarioSesion();
-            int idActor = sesion != null ? sesion.getIdUsuario() : 1;
-            boolean esStaff = sesion != null && !esRolCliente(sesion);
+            int idActor = sesion.getIdUsuario();
+            boolean esStaff = SesionUsuario.esPersonalOperativo(sesion);
             LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(editCheckinStr));
             LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(editCheckoutStr));
 
@@ -330,7 +373,8 @@ public class ReservaBean implements Serializable {
                     ci,
                     co,
                     reservaEnEdicion.getNumeroHuespedes() != null ? reservaEnEdicion.getNumeroHuespedes() : 1,
-                    reservaEnEdicion.getPrecioServiciosExtra(),
+                    // Solo el personal operativo ajusta los cargos extra; el cliente conserva los contratados
+                    esStaff ? reservaEnEdicion.getPrecioServiciosExtra() : null,
                     Boolean.TRUE.equals(reservaEnEdicion.getSolicitaFactura()),
                     reservaEnEdicion.getComentarios(),
                     idActor,
@@ -353,9 +397,7 @@ public class ReservaBean implements Serializable {
         if (res == null || res.getIdReserva() == null) {
             return;
         }
-        UsuarioDTO sesion = obtenerUsuarioSesion();
-        if (sesion != null && esRolCliente(sesion) && (res.getIdCliente() == null || res.getIdCliente() != sesion.getIdUsuario())) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado", "Solo puede consultar sus propias reservas.");
+        if (!puedeOperarSobre(res, "Solo puede consultar sus propias reservas.")) {
             return;
         }
         this.reservaDetalle = res;
@@ -375,9 +417,7 @@ public class ReservaBean implements Serializable {
         if (res == null) {
             return;
         }
-        UsuarioDTO sesion = obtenerUsuarioSesion();
-        if (sesion != null && esRolCliente(sesion) && (res.getIdCliente() == null || res.getIdCliente() != sesion.getIdUsuario())) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado", "Solo puede descargar vouchers de sus propias reservas.");
+        if (!puedeOperarSobre(res, "Solo puede descargar vouchers de sus propias reservas.")) {
             return;
         }
         try {
@@ -393,9 +433,7 @@ public class ReservaBean implements Serializable {
         if (res == null || res.getIdReserva() == null) {
             return;
         }
-        UsuarioDTO sesion = obtenerUsuarioSesion();
-        if (sesion != null && esRolCliente(sesion) && (res.getIdCliente() == null || res.getIdCliente() != sesion.getIdUsuario())) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado", "Solo puede descargar comprobantes de sus propias reservas.");
+        if (!puedeOperarSobre(res, "Solo puede descargar comprobantes de sus propias reservas.")) {
             return;
         }
         try {
@@ -410,17 +448,20 @@ public class ReservaBean implements Serializable {
     }
 
     public void cancelar(ReservaDTO reserva) {
-        UsuarioDTO sesion = obtenerUsuarioSesion();
-        int idActor = sesion != null ? sesion.getIdUsuario() : 1;
-        if (sesion != null && esRolCliente(sesion) && (reserva.getIdCliente() == null || reserva.getIdCliente() != sesion.getIdUsuario())) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado (RBAC)", "Solo puede cancelar sus propias reservas.");
+        if (reserva == null || reserva.getIdReserva() == null
+                || !puedeOperarSobre(reserva, "Solo puede cancelar sus propias reservas.")) {
             return;
         }
+        int idActor = obtenerUsuarioSesion().getIdUsuario();
         boolean ok = reservaService.cancelarReserva(reserva.getIdReserva(), idActor);
         if (ok) {
             cargarDatos();
             agregarMensaje(FacesMessage.SEVERITY_WARN, "Reserva Cancelada",
                     "La reserva " + reserva.getCodigoReserva() + " cambió a estado CANCELADA.");
+        } else {
+            agregarMensaje(FacesMessage.SEVERITY_ERROR, "No se pudo cancelar",
+                    "La reserva " + reserva.getCodigoReserva() + " ya no admite cancelación en su estado actual.");
+            cargarDatos();
         }
     }
 
@@ -437,8 +478,7 @@ public class ReservaBean implements Serializable {
     }
 
     public void exportarExcel() {
-        UsuarioDTO sesion = obtenerUsuarioSesion();
-        if (sesion != null && esRolCliente(sesion)) {
+        if (!SesionUsuario.esPersonalOperativo(obtenerUsuarioSesion())) {
             agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado (RBAC)",
                     "La exportación ejecutiva de reservas está reservada para Administración y Recepción.");
             return;
@@ -496,26 +536,47 @@ public class ReservaBean implements Serializable {
     }
 
     private UsuarioDTO obtenerUsuarioSesion() {
-        FacesContext fc = FacesContext.getCurrentInstance();
-        if (fc == null || fc.getExternalContext() == null) {
-            return null;
-        }
-        Object user = fc.getExternalContext().getSessionMap().get(LoginBean.SESSION_USER_KEY);
-        return (user instanceof UsuarioDTO u) ? u : null;
+        return SesionUsuario.actual();
     }
 
     private boolean esRolCliente(UsuarioDTO u) {
-        if (u == null) {
+        return SesionUsuario.esCliente(u);
+    }
+
+    /** Niega la operacion cuando no hay un usuario autenticado. */
+    private boolean denegarSinSesion() {
+        if (obtenerUsuarioSesion() != null) {
             return false;
         }
-        return Rol.ROLE_CLIENTE == Rol.fromCodigo(u.getRolCodigo())
-                || u.getIdRol() == Rol.ROLE_CLIENTE.getIdRol();
+        agregarMensaje(FacesMessage.SEVERITY_ERROR, "Sesión Requerida", "Inicie sesión para continuar.");
+        return true;
+    }
+
+    /**
+     * El personal operativo opera sobre cualquier reserva; el cliente solo sobre las suyas;
+     * sin sesion no se opera sobre ninguna.
+     */
+    private boolean puedeOperarSobre(ReservaDTO res, String mensajeCliente) {
+        UsuarioDTO sesion = obtenerUsuarioSesion();
+        if (sesion == null) {
+            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Sesión Requerida", "Inicie sesión para continuar.");
+            return false;
+        }
+        if (SesionUsuario.esPersonalOperativo(sesion)) {
+            return true;
+        }
+        if (res.getIdCliente() == null || res.getIdCliente() != sesion.getIdUsuario()) {
+            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado", mensajeCliente);
+            return false;
+        }
+        return true;
     }
 
     public List<ReservaDTO> getListaReservas() { return listaReservas; }
     public List<TipoHabitacionDTO> getListaTipos() { return listaTipos; }
     public List<HabitacionDTO> getHabitacionesDisponibles() { return habitacionesDisponibles; }
     public List<PaqueteDTO> getListaPaquetes() { return listaPaquetes; }
+    public List<UsuarioDTO> getListaClientes() { return listaClientes; }
     public List<ServicioAdicionalDTO> getListaServiciosAdicionales() { return listaServiciosAdicionales; }
     public List<String> getServiciosSeleccionadosIds() { return serviciosSeleccionadosIds; }
     public void setServiciosSeleccionadosIds(List<String> serviciosSeleccionadosIds) { this.serviciosSeleccionadosIds = serviciosSeleccionadosIds; }

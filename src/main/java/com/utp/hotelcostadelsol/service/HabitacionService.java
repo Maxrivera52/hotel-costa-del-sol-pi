@@ -24,8 +24,10 @@ import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -174,6 +176,16 @@ public class HabitacionService {
         Preconditions.checkArgument(idHabitacion > 0, "El ID de habitacion debe ser positivo");
         Preconditions.checkArgument(StringUtils.isNotBlank(nuevoEstado), "El nuevo estado es obligatorio");
         String norm = nuevoEstado.trim().toUpperCase();
+        // OCUPADA solo la asigna el Check-in; manualmente solo se libera o se envia a mantenimiento
+        Preconditions.checkArgument("DISPONIBLE".equals(norm) || "MANTENIMIENTO".equals(norm),
+                "Estado no permitido: una habitación solo puede marcarse manualmente como DISPONIBLE o MANTENIMIENTO.");
+
+        boolean huespedAlojado = reservaDAO.findByEstado("CHECK_IN").stream()
+                .anyMatch(r -> r.getIdHabitacion() != null && r.getIdHabitacion() == idHabitacion);
+        if (huespedAlojado) {
+            throw new IllegalStateException("La habitación tiene un huésped alojado; su estado solo cambia al registrar el Check-out.");
+        }
+
         boolean ok = habitacionDAO.updateEstado(idHabitacion, norm);
         if (ok) {
             registrarAuditoria(idActor, "CAMBIAR_ESTADO_HABITACION",
@@ -244,6 +256,23 @@ public class HabitacionService {
         if (reservaDAO.existeSolapamientoHabitacion(idHabitacion, fechaInicio, fechaFin, null)) {
             throw new IllegalStateException("No se puede bloquear la habitación " + hab.getNumero()
                     + " porque existe una reserva vigente en el intervalo indicado.");
+        }
+
+        // Las reservas web no tienen habitacion asignada pero ocupan una unidad de la categoria:
+        // el bloqueo solo procede si las habitaciones restantes alcanzan para todas ellas.
+        Set<Integer> yaBloqueadas = new HashSet<>(bloqueoHabitacionDAO.findHabitacionesBloqueadasEnRango(fechaInicio, fechaFin));
+        long restantes = habitacionDAO.findAll().stream()
+                .filter(h -> h.getIdTipo() == hab.getIdTipo()
+                        && h.getIdHabitacion() != idHabitacion
+                        && h.isActivo()
+                        && !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado())
+                        && !yaBloqueadas.contains(h.getIdHabitacion()))
+                .count();
+        int reservasCategoria = reservaDAO.contarReservasSolapadasPorTipo(hab.getIdTipo(), fechaInicio, fechaFin, null);
+        if (reservasCategoria > restantes) {
+            throw new IllegalStateException("No se puede bloquear la habitación " + hab.getNumero()
+                    + ": la categoría tiene " + reservasCategoria + " reserva(s) vigente(s) en esas fechas y solo quedarían "
+                    + restantes + " habitación(es) operativa(s).");
         }
 
         BloqueoHabitacionDTO bloqueo = new BloqueoHabitacionDTO();

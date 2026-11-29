@@ -67,4 +67,26 @@ class ComprobantePdfServiceTest {
                 reserva, null, List.of(), null, true, "123", "Empresa S.A.C.", "Lima"
         ));
     }
+
+    @Test
+    @DisplayName("La Boleta desglosa el valor de venta y el IGV del 18% incluido en el total")
+    void shouldShowIgvBreakdownOnBoleta() throws Exception {
+        ReservaDTO reserva = new ReservaDTO();
+        reserva.setIdReserva(7);
+        reserva.setCodigoReserva("WYN-2026-IGV007");
+        reserva.setNombreCliente("Joel Cori");
+        reserva.setNombreTipoHabitacion("Simple");
+        reserva.setFechaCheckin(LocalDate.of(2026, 11, 15));
+        reserva.setFechaCheckout(LocalDate.of(2026, 11, 16));
+        reserva.setPrecioAlojamiento(new BigDecimal("118.00"));
+        reserva.setMontoTotal(new BigDecimal("118.00"));
+
+        byte[] boleta = pdfService.generarComprobantePdf(reserva, null, List.of(), null, false, null, null, null);
+
+        String texto = new com.lowagie.text.pdf.parser.PdfTextExtractor(
+                new com.lowagie.text.pdf.PdfReader(boleta)).getTextFromPage(1);
+        assertTrue(texto.contains("IGV (18%)"), texto);
+        assertTrue(texto.contains("100.00"), texto);
+        assertTrue(texto.contains("18.00"), texto);
+    }
 }

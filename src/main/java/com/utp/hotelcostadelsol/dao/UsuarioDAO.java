@@ -88,7 +88,9 @@ public class UsuarioDAO implements IUsuarioDAO {
             ps.setString(1, cleanId);
             ps.setString(2, cleanId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
+                // Se revisan todas las cuentas que coinciden con el identificador: si el usuario de una
+                // cuenta coincide con el correo de otra, ninguna puede impedir el acceso de la otra.
+                while (rs.next()) {
                     String hash = rs.getString("password_hash");
                     if (PasswordEncoder.verifyPassword(plainPassword, hash)) {
                         UsuarioDTO u = mapRow(rs);
@@ -132,6 +134,47 @@ public class UsuarioDAO implements IUsuarioDAO {
             }
         } catch (SQLException e) {
             LOGGER.error("Error SQL al buscar usuario ID={}: {}", idUsuario, e.getMessage());
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<Integer> findIdByIdentificador(String identificador) {
+        if (StringUtils.isBlank(identificador)) {
+            return Optional.empty();
+        }
+        String cleanId = StringUtils.trimToEmpty(identificador);
+
+        if (!DatabaseConfig.isDbAvailable()) {
+            // El correo tiene prioridad: es el dato que identifica de forma unica a su titular
+            Optional<Integer> porCorreo = MOCK_USERS.stream()
+                    .filter(u -> StringUtils.equalsIgnoreCase(u.getEmail(), cleanId))
+                    .map(UsuarioDTO::getIdUsuario)
+                    .findFirst();
+            if (porCorreo.isPresent()) {
+                return porCorreo;
+            }
+            return MOCK_USERS.stream()
+                    .filter(u -> StringUtils.equalsIgnoreCase(u.getUsername(), cleanId))
+                    .map(UsuarioDTO::getIdUsuario)
+                    .findFirst();
+        }
+
+        String sql = "SELECT id_usuario FROM usuarios " +
+                     "WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?) " +
+                     "ORDER BY CASE WHEN LOWER(email) = LOWER(?) THEN 0 ELSE 1 END, id_usuario LIMIT 1";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, cleanId);
+            ps.setString(2, cleanId);
+            ps.setString(3, cleanId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(rs.getInt(1));
+                }
+            }
+        } catch (SQLException e) {
+            LOGGER.error("Error SQL al resolver la cuenta del identificador {}: {}", cleanId, e.getMessage());
         }
         return Optional.empty();
     }

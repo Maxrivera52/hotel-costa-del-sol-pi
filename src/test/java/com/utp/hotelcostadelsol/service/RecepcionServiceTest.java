@@ -2,6 +2,10 @@ package com.utp.hotelcostadelsol.service;
 
 import com.utp.hotelcostadelsol.config.TransactionRunner;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
+import com.utp.hotelcostadelsol.dao.IBloqueoHabitacionDAO;
+import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
+import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
+import org.mockito.ArgumentCaptor;
 import com.utp.hotelcostadelsol.dao.IEstanciaDAO;
 import com.utp.hotelcostadelsol.dao.IHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IHuespedEstanciaDAO;
@@ -53,13 +57,19 @@ class RecepcionServiceTest {
     @Mock
     private IHuespedEstanciaDAO huespedEstanciaDAO;
 
+    @Mock
+    private IBloqueoHabitacionDAO bloqueoHabitacionDAO;
+
+    @Mock
+    private IUsuarioDAO usuarioDAO;
+
     private RecepcionService recepcionService;
 
     @BeforeEach
     void setUp() {
         recepcionService = new RecepcionService(
                 reservaDAO, habitacionDAO, estanciaDAO, pagoDAO, auditoriaDAO,
-                huespedEstanciaDAO, TransactionRunner::directExecute
+                huespedEstanciaDAO, bloqueoHabitacionDAO, usuarioDAO, TransactionRunner::directExecute
         );
     }
 
@@ -73,7 +83,7 @@ class RecepcionServiceTest {
         when(reservaDAO.findById(4)).thenReturn(Optional.of(reserva));
         when(pagoDAO.existeNumeroOperacion("OP-123")).thenReturn(false);
         when(pagoDAO.save(any(PagoDTO.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(pagoDAO.sumarPagosVerificados(4)).thenReturn(new BigDecimal("1100.00"));
+        when(pagoDAO.sumarPagosVerificados(4)).thenReturn(BigDecimal.ZERO, new BigDecimal("1100.00"));
         when(estanciaDAO.findByReserva(4)).thenReturn(Optional.empty());
 
         PagoDTO pago = recepcionService.verificarPago(4, new BigDecimal("1100.00"), "TARJETA_CREDITO", "OP-123", null, 2);
@@ -201,5 +211,140 @@ class RecepcionServiceTest {
         when(reservaDAO.findById(2)).thenReturn(Optional.of(confirmada));
         assertThrows(IllegalStateException.class,
                 () -> recepcionService.registrarCheckout(2, BigDecimal.ZERO, "Salida", 2));
+    }
+
+    private ReservaDTO reserva(int id, String estado, String total, LocalDate checkin, LocalDate checkout) {
+        return new ReservaDTO(id, "WYN-2026-T" + id, 3, "Joel Cori", 2, "Matrimonial",
+                3, "201", checkin, checkout,
+                2, new BigDecimal(total), BigDecimal.ZERO, new BigDecimal(total),
+                estado, "WEB", "");
+    }
+
+    @Test
+    @DisplayName("Debe rechazar un pago cuando la reserva ya no tiene saldo pendiente")
+    void shouldRejectPaymentWhenReservationHasNoPendingBalance() {
+        when(reservaDAO.findById(30)).thenReturn(Optional.of(
+                reserva(30, "CONFIRMADA", "540.00", LocalDate.now().plusDays(2), LocalDate.now().plusDays(5))));
+        when(pagoDAO.sumarPagosVerificados(30)).thenReturn(new BigDecimal("540.00"));
+
+        assertThrows(IllegalStateException.class,
+                () -> recepcionService.verificarPago(30, null, "YAPE_PLIN", "YP-NUEVO", null, 2));
+        verify(pagoDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Un importe en blanco cobra el saldo pendiente y no el total de la reserva")
+    void shouldDefaultBlankAmountToPendingBalance() {
+        when(reservaDAO.findById(31)).thenReturn(Optional.of(
+                reserva(31, "CONFIRMADA", "540.00", LocalDate.now().plusDays(2), LocalDate.now().plusDays(5))));
+        when(pagoDAO.sumarPagosVerificados(31)).thenReturn(new BigDecimal("200.00"));
+        when(pagoDAO.save(any(PagoDTO.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PagoDTO pago = recepcionService.verificarPago(31, null, "EFECTIVO_VENTANILLA", null, null, 2);
+
+        assertEquals(new BigDecimal("340.00"), pago.getMonto());
+    }
+
+    @Test
+    @DisplayName("Debe rechazar un pago mayor al saldo pendiente")
+    void shouldRejectPaymentAboveBalance() {
+        when(reservaDAO.findById(32)).thenReturn(Optional.of(
+                reserva(32, "CONFIRMADA", "540.00", LocalDate.now().plusDays(2), LocalDate.now().plusDays(5))));
+        when(pagoDAO.sumarPagosVerificados(32)).thenReturn(new BigDecimal("200.00"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> recepcionService.verificarPago(32, new BigDecimal("340.01"), "TARJETA_CREDITO", "OP-EXC", null, 2));
+        verify(pagoDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("El saldo que dejan los consumos del check-out se puede cobrar con la reserva FINALIZADA")
+    void shouldAllowPaymentOnFinalizedReservationWithBalance() {
+        EstanciaDTO estancia = new EstanciaDTO(5, 33, "WYN-2026-T33", "Joel Cori", "201",
+                LocalDateTime.now().minusDays(2), LocalDateTime.now(), "KEY-201", new BigDecimal("45.00"), "");
+        when(reservaDAO.findById(33)).thenReturn(Optional.of(
+                reserva(33, "FINALIZADA", "540.00", LocalDate.now().minusDays(2), LocalDate.now())));
+        when(estanciaDAO.findByReserva(33)).thenReturn(Optional.of(estancia));
+        when(pagoDAO.sumarPagosVerificados(33)).thenReturn(new BigDecimal("540.00"));
+        when(pagoDAO.save(any(PagoDTO.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PagoDTO pago = recepcionService.verificarPago(33, null, "EFECTIVO_VENTANILLA", null, null, 2);
+
+        assertEquals(new BigDecimal("45.00"), pago.getMonto());
+        verify(reservaDAO, never()).updateEstado(anyInt(), anyString());
+    }
+
+    @Test
+    @DisplayName("Debe impedir el Check-in en una habitacion desactivada")
+    void shouldRejectCheckinOnInactiveRoom() {
+        HabitacionDTO inactiva = new HabitacionDTO(3, 2, "201", 2, "Matrimonial", "DISPONIBLE", new BigDecimal("180.00"), "");
+        inactiva.setActivo(false);
+        when(reservaDAO.findById(34)).thenReturn(Optional.of(
+                reserva(34, "CONFIRMADA", "360.00", LocalDate.now(), LocalDate.now().plusDays(2))));
+        when(habitacionDAO.findById(3)).thenReturn(Optional.of(inactiva));
+
+        assertThrows(IllegalStateException.class, () -> recepcionService.registrarCheckin(34, 3, "KEY-201", 2));
+        verify(estanciaDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Debe impedir el Check-in en una habitacion con bloqueo programado durante la estadia")
+    void shouldRejectCheckinOnBlockedRoom() {
+        HabitacionDTO hab = new HabitacionDTO(3, 2, "201", 2, "Matrimonial", "DISPONIBLE", new BigDecimal("180.00"), "");
+        when(reservaDAO.findById(35)).thenReturn(Optional.of(
+                reserva(35, "CONFIRMADA", "360.00", LocalDate.now(), LocalDate.now().plusDays(2))));
+        when(habitacionDAO.findById(3)).thenReturn(Optional.of(hab));
+        when(bloqueoHabitacionDAO.existeBloqueoEnRango(eq(3), any(), any())).thenReturn(true);
+
+        assertThrows(IllegalStateException.class, () -> recepcionService.registrarCheckin(35, 3, "KEY-201", 2));
+        verify(estanciaDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Debe impedir el Check-in en una habitacion de otra categoria")
+    void shouldRejectCheckinOnRoomOfDifferentCategory() {
+        HabitacionDTO simple = new HabitacionDTO(1, 1, "101", 1, "Simple", "DISPONIBLE", new BigDecimal("120.00"), "");
+        when(reservaDAO.findById(36)).thenReturn(Optional.of(
+                reserva(36, "CONFIRMADA", "360.00", LocalDate.now(), LocalDate.now().plusDays(2))));
+        when(habitacionDAO.findById(1)).thenReturn(Optional.of(simple));
+
+        assertThrows(IllegalStateException.class, () -> recepcionService.registrarCheckin(36, 1, "KEY-101", 2));
+        verify(estanciaDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Debe impedir el Check-in de una reserva cuya estadia ya termino")
+    void shouldRejectCheckinAfterStayEnded() {
+        when(reservaDAO.findById(37)).thenReturn(Optional.of(
+                reserva(37, "CONFIRMADA", "360.00", LocalDate.now().minusDays(3), LocalDate.now().minusDays(1))));
+
+        assertThrows(IllegalStateException.class, () -> recepcionService.registrarCheckin(37, 3, "KEY-201", 2));
+        verify(estanciaDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("El titular queda registrado con su documento real y no con un valor inventado")
+    void shouldStoreRealDocumentOfMainGuest() {
+        HabitacionDTO hab = new HabitacionDTO(3, 2, "201", 2, "Matrimonial", "DISPONIBLE", new BigDecimal("180.00"), "");
+        UsuarioDTO cliente = new UsuarioDTO(3, 3, "ROLE_CLIENTE", "Cliente Huesped", "cliente", "Joel Cori", "joel@correo.com", "ACTIVO");
+        cliente.setDocumentoTipo("CE");
+        cliente.setDocumentoNumero("70334455");
+        when(reservaDAO.findById(38)).thenReturn(Optional.of(
+                reserva(38, "CONFIRMADA", "360.00", LocalDate.now(), LocalDate.now().plusDays(2))));
+        when(habitacionDAO.findById(3)).thenReturn(Optional.of(hab));
+        when(usuarioDAO.findById(3)).thenReturn(Optional.of(cliente));
+        when(estanciaDAO.save(any(EstanciaDTO.class))).thenAnswer(inv -> {
+            EstanciaDTO e = inv.getArgument(0);
+            e.setIdEstancia(15);
+            return e;
+        });
+
+        recepcionService.registrarCheckin(38, 3, "KEY-201", 2);
+
+        ArgumentCaptor<HuespedEstanciaDTO> captor = ArgumentCaptor.forClass(HuespedEstanciaDTO.class);
+        verify(huespedEstanciaDAO).save(captor.capture());
+        assertEquals("70334455", captor.getValue().getDocumentoNumero());
+        assertEquals("CE", captor.getValue().getDocumentoTipo());
+        assertTrue(captor.getValue().isEsTitular());
     }
 }

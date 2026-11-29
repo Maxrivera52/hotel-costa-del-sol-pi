@@ -170,11 +170,11 @@ public class ReservaService {
                     .limit(cupoLibre)
                     .collect(Collectors.toList());
 
+            // Se cotiza con la tarifa base de la categoria, que es exactamente la que cobra
+            // calcularCotizacion al registrar la reserva: lo ofrecido y lo cobrado coinciden.
+            BigDecimal precioNoche = tipo.getPrecioBaseNoche();
+            BigDecimal total = precioNoche.multiply(BigDecimal.valueOf(noches));
             for (HabitacionDTO hab : libresFisicas) {
-                BigDecimal precioNoche = (hab.getPrecioPorNoche() != null && hab.getPrecioPorNoche().compareTo(BigDecimal.ZERO) > 0)
-                        ? hab.getPrecioPorNoche()
-                        : tipo.getPrecioBaseNoche();
-                BigDecimal total = precioNoche.multiply(BigDecimal.valueOf(noches));
                 disponibles.add(new DisponibilidadDTO(
                         hab.getIdHabitacion(),
                         hab.getNumero(),
@@ -237,7 +237,23 @@ public class ReservaService {
                 "El numero de huespedes debe ser al menos 1");
         Preconditions.checkArgument(reserva.getIdTipoHabitacion() != null && reserva.getIdTipoHabitacion() > 0,
                 "Debe seleccionar un tipo de habitacion valido");
+        Preconditions.checkArgument(reserva.getIdCliente() != null && reserva.getIdCliente() > 0,
+                "Debe seleccionar el cliente titular de la reserva.");
 
+        // El calculo sobrescribe estos campos del formulario; si el registro falla se restauran
+        // para que un reintento no vuelva a sumar paquete y servicios sobre el total anterior.
+        final BigDecimal extraManualOriginal = reserva.getPrecioServiciosExtra();
+        final String codigoOriginal = reserva.getCodigoReserva();
+        try {
+            return registrarReservaEnTransaccion(reserva, idsServicios);
+        } catch (RuntimeException ex) {
+            reserva.setPrecioServiciosExtra(extraManualOriginal);
+            reserva.setCodigoReserva(codigoOriginal);
+            throw ex;
+        }
+    }
+
+    private ReservaDTO registrarReservaEnTransaccion(ReservaDTO reserva, List<Integer> idsServicios) {
         return transactionRunner.execute(() -> {
             if (StringUtils.isNotBlank(reserva.getClaveIdempotencia())) {
                 Optional<ReservaDTO> existente = reservaDAO.findByClaveIdempotencia(reserva.getClaveIdempotencia());
@@ -252,6 +268,10 @@ public class ReservaService {
 
             Preconditions.checkArgument(reserva.getNumeroHuespedes() <= tipo.getCapacidadMaxima(),
                     "La cantidad de huéspedes excede la capacidad máxima de la categoría seleccionada (" + tipo.getCapacidadMaxima() + ").");
+
+            // El bloqueo de la categoria se toma ANTES de contar el cupo: dos reservas simultaneas
+            // del mismo tipo validan su disponibilidad una despues de otra (RN01).
+            reservaDAO.bloquearTipoHabitacion(reserva.getIdTipoHabitacion());
 
             validarDisponibilidadSinSolapamiento(
                     reserva.getIdTipoHabitacion(), reserva.getIdHabitacion(),
@@ -362,10 +382,37 @@ public class ReservaService {
             Preconditions.checkArgument(numeroHuespedes <= tipo.getCapacidadMaxima(),
                     "La cantidad de huéspedes excede la capacidad máxima de la categoría (" + tipo.getCapacidadMaxima() + ").");
 
-            Integer habObjetivo = (idHabitacion != null && idHabitacion > 0) ? idHabitacion : null;
+            // Bloqueo de las categorias involucradas (en orden de ID para evitar interbloqueos)
+            // antes de validar el cupo, igual que al crear la reserva.
+            int tipoAnterior = actual.getIdTipoHabitacion() != null ? actual.getIdTipoHabitacion() : idTipoHabitacion;
+            reservaDAO.bloquearTipoHabitacion(Math.min(tipoAnterior, idTipoHabitacion));
+            if (tipoAnterior != idTipoHabitacion) {
+                reservaDAO.bloquearTipoHabitacion(Math.max(tipoAnterior, idTipoHabitacion));
+            }
+
+            Integer habObjetivo;
+            if (esPersonalOperativo) {
+                habObjetivo = (idHabitacion != null && idHabitacion > 0) ? idHabitacion : null;
+            } else {
+                // El cliente no elige habitacion: conserva la que le asigno recepcion mientras
+                // siga siendo valida para la categoria y las fechas nuevas; si no, queda por asignar.
+                habObjetivo = habitacionAsignadaSigueDisponible(actual, idTipoHabitacion, checkin, checkout)
+                        ? actual.getIdHabitacion() : null;
+            }
             validarDisponibilidadSinSolapamiento(idTipoHabitacion, habObjetivo, checkin, checkout, idReserva, actual);
 
-            CotizacionDTO cot = calcularCotizacion(idTipoHabitacion, checkin, checkout, precioServiciosExtra);
+            // Solo el personal operativo puede ajustar los cargos extra. El cliente conserva los
+            // cargos ya contratados (paquete, servicios y extras), que no viajan desde su formulario.
+            BigDecimal extrasVigentes = actual.getPrecioServiciosExtra() != null
+                    ? actual.getPrecioServiciosExtra() : BigDecimal.ZERO;
+            BigDecimal extrasAplicados = extrasVigentes;
+            if (esPersonalOperativo && precioServiciosExtra != null) {
+                Preconditions.checkArgument(precioServiciosExtra.compareTo(BigDecimal.ZERO) >= 0,
+                        "Los cargos extra no pueden ser negativos.");
+                extrasAplicados = precioServiciosExtra;
+            }
+
+            CotizacionDTO cot = calcularCotizacion(idTipoHabitacion, checkin, checkout, extrasAplicados);
 
             actual.setIdTipoHabitacion(idTipoHabitacion);
             actual.setNombreTipoHabitacion(cot.getNombreTipoHabitacion());
@@ -398,12 +445,19 @@ public class ReservaService {
         });
     }
 
+    /**
+     * Valida que la reserva quepa en la categoria y, si se indica una habitacion concreta, que esa
+     * habitacion pertenezca a la categoria y este libre. El cupo de la categoria se comprueba siempre,
+     * porque las reservas web no tienen habitacion asignada y tambien consumen una unidad del tipo.
+     */
     private void validarDisponibilidadSinSolapamiento(int idTipoHabitacion, Integer idHabitacion,
                                                       LocalDate checkin, LocalDate checkout,
                                                       Integer excludeReservaId, ReservaDTO target) {
         if (idHabitacion != null && idHabitacion > 0) {
             HabitacionDTO hab = habitacionDAO.findById(idHabitacion)
                     .orElseThrow(() -> new IllegalArgumentException("La habitación seleccionada no existe."));
+            Preconditions.checkArgument(hab.getIdTipo() == idTipoHabitacion,
+                    "La habitación " + hab.getNumero() + " no pertenece a la categoría seleccionada.");
             Preconditions.checkState(hab.isActivo(), "La habitación seleccionada se encuentra desactivada.");
             Preconditions.checkState(!"MANTENIMIENTO".equalsIgnoreCase(hab.getEstado()),
                     "La habitacion seleccionada se encuentra en mantenimiento");
@@ -414,18 +468,40 @@ public class ReservaService {
                 throw new IllegalStateException("Conflicto de fechas: la habitación seleccionada ya se encuentra reservada en ese rango.");
             }
             target.setNumeroHabitacion(hab.getNumero());
-        } else {
-            Set<Integer> bloqueadas = new HashSet<>(bloqueoHabitacionDAO.findHabitacionesBloqueadasEnRango(checkin, checkout));
-            List<HabitacionDTO> operativas = habitacionDAO.findByFiltro("", idTipoHabitacion).stream()
-                    .filter(h -> h.isActivo()
-                            && !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado())
-                            && !bloqueadas.contains(h.getIdHabitacion()))
-                    .collect(Collectors.toList());
-            int solapadas = reservaDAO.contarReservasSolapadasPorTipo(idTipoHabitacion, checkin, checkout, excludeReservaId);
-            if (operativas.isEmpty() || solapadas >= operativas.size()) {
-                throw new IllegalStateException("No hay habitaciones disponibles para esta categoría en las fechas seleccionadas.");
-            }
         }
+
+        Set<Integer> bloqueadas = new HashSet<>(bloqueoHabitacionDAO.findHabitacionesBloqueadasEnRango(checkin, checkout));
+        List<HabitacionDTO> operativas = habitacionDAO.findByFiltro("", idTipoHabitacion).stream()
+                .filter(h -> h.isActivo()
+                        && !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado())
+                        && !bloqueadas.contains(h.getIdHabitacion()))
+                .collect(Collectors.toList());
+        int solapadas = reservaDAO.contarReservasSolapadasPorTipo(idTipoHabitacion, checkin, checkout, excludeReservaId);
+        if (operativas.isEmpty() || solapadas >= operativas.size()) {
+            throw new IllegalStateException("No hay habitaciones disponibles para esta categoría en las fechas seleccionadas.");
+        }
+    }
+
+    /**
+     * Indica si la habitacion que la reserva ya tiene asignada sigue siendo valida para la
+     * categoria y fechas solicitadas (misma categoria, activa, sin mantenimiento, bloqueo ni solapamiento).
+     */
+    private boolean habitacionAsignadaSigueDisponible(ReservaDTO actual, int idTipoHabitacion,
+                                                      LocalDate checkin, LocalDate checkout) {
+        Integer idHabitacion = actual.getIdHabitacion();
+        if (idHabitacion == null || idHabitacion <= 0) {
+            return false;
+        }
+        Optional<HabitacionDTO> opt = habitacionDAO.findById(idHabitacion);
+        if (opt.isEmpty()) {
+            return false;
+        }
+        HabitacionDTO hab = opt.get();
+        return hab.getIdTipo() == idTipoHabitacion
+                && hab.isActivo()
+                && !"MANTENIMIENTO".equalsIgnoreCase(hab.getEstado())
+                && !bloqueoHabitacionDAO.existeBloqueoEnRango(idHabitacion, checkin, checkout)
+                && !reservaDAO.existeSolapamientoHabitacion(idHabitacion, checkin, checkout, actual.getIdReserva());
     }
 
     /**

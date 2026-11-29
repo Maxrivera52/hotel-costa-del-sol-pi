@@ -4,6 +4,7 @@ import com.utp.hotelcostadelsol.model.dto.ConsultaContactoDTO;
 import com.utp.hotelcostadelsol.model.dto.PaqueteDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
+import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.CatalogoComercialService;
 import com.utp.hotelcostadelsol.service.ContactoService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
@@ -16,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.io.Serializable;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -80,7 +82,10 @@ public class ContactoBean implements Serializable {
     }
 
     public void cargarConsultas() {
-        this.listaConsultas = contactoService.listarConsultas();
+        // La bandeja de consultas contiene datos personales: solo se carga para el personal operativo
+        this.listaConsultas = SesionUsuario.esPersonalOperativo(obtenerUsuarioSesion())
+                ? contactoService.listarConsultas()
+                : new ArrayList<>();
     }
 
     public void enviarConsulta() {
@@ -108,7 +113,12 @@ public class ContactoBean implements Serializable {
             return;
         }
         UsuarioDTO sesion = obtenerUsuarioSesion();
-        Integer idActor = sesion != null ? sesion.getIdUsuario() : null;
+        if (!SesionUsuario.esPersonalOperativo(sesion)) {
+            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Acceso Denegado (RBAC)",
+                    "Solo el personal operativo puede gestionar las consultas.");
+            return;
+        }
+        Integer idActor = sesion.getIdUsuario();
         if (contactoService.marcarAtendida(consulta.getIdConsulta(), idActor)) {
             agregarMensaje(FacesMessage.SEVERITY_INFO, "Consulta Atendida",
                     "La consulta #" + consulta.getIdConsulta() + " fue marcada como ATENDIDA.");

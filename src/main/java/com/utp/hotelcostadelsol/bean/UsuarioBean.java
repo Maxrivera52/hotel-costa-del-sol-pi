@@ -3,6 +3,7 @@ package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.Rol;
+import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.UsuarioService;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
@@ -37,9 +38,10 @@ public class UsuarioBean implements Serializable {
     private String nuevoPassword;
     private String nuevoRolCodigo = Rol.ROLE_RECEPCION.getCodigo();
 
-    // Edicion auditada (sin cambio de rol)
+    // Edicion auditada de datos y rol
     private UsuarioDTO usuarioEnEdicion;
     private String motivoEdicion;
+    private String rolEdicionCodigo;
 
     // Historial del cliente
     private UsuarioDTO usuarioHistorial;
@@ -53,6 +55,11 @@ public class UsuarioBean implements Serializable {
     }
 
     public void cargarDatos() {
+        if (!tieneRolAdmin()) {
+            // Los datos personales de las cuentas solo se cargan para el Administrador
+            this.listaUsuarios = new ArrayList<>();
+            return;
+        }
         this.listaUsuarios = usuarioService.listarUsuarios(filtroTexto, filtroIdRol, filtroEstado);
     }
 
@@ -90,6 +97,9 @@ public class UsuarioBean implements Serializable {
     }
 
     public void seleccionarParaEditar(UsuarioDTO u) {
+        if (!tieneRolAdmin() || u == null) {
+            return;
+        }
         UsuarioDTO copia = new UsuarioDTO(
                 u.getIdUsuario(), u.getIdRol(), u.getRolCodigo(), u.getRolNombre(),
                 u.getUsername(), u.getNombreCompleto(), u.getEmail(), u.getEstado()
@@ -99,6 +109,7 @@ public class UsuarioBean implements Serializable {
         copia.setDocumentoNumero(u.getDocumentoNumero());
         this.usuarioEnEdicion = copia;
         this.motivoEdicion = "";
+        this.rolEdicionCodigo = SesionUsuario.rolDe(u).getCodigo();
     }
 
     public void guardarEdicion() {
@@ -118,8 +129,19 @@ public class UsuarioBean implements Serializable {
             );
             agregarMensaje(FacesMessage.SEVERITY_INFO, "Datos Actualizados",
                     "Información de '" + usuarioEnEdicion.getUsername() + "' corregida y auditada.");
+
+            // Cambio de rol (CU09): solo si el administrador eligio un rol distinto al actual
+            Rol rolElegido = Rol.fromCodigo(rolEdicionCodigo);
+            if (rolElegido != null && rolElegido != SesionUsuario.rolDe(usuarioEnEdicion)) {
+                if (usuarioService.cambiarRol(usuarioEnEdicion.getIdUsuario(), rolElegido, motivoEdicion, obtenerIdActor())) {
+                    agregarMensaje(FacesMessage.SEVERITY_INFO, "Rol Actualizado",
+                            "La cuenta '" + usuarioEnEdicion.getUsername() + "' ahora tiene el rol "
+                                    + rolElegido.getNombre() + ". Deberá iniciar sesión nuevamente.");
+                }
+            }
             this.usuarioEnEdicion = null;
             this.motivoEdicion = null;
+            this.rolEdicionCodigo = null;
             cargarDatos();
         } catch (Exception e) {
             agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error al Actualizar", e.getMessage());
@@ -129,6 +151,7 @@ public class UsuarioBean implements Serializable {
     public void cancelarEdicion() {
         this.usuarioEnEdicion = null;
         this.motivoEdicion = null;
+        this.rolEdicionCodigo = null;
     }
 
     public void cambiarEstado(UsuarioDTO u) {
@@ -151,7 +174,7 @@ public class UsuarioBean implements Serializable {
     }
 
     public void verHistorial(UsuarioDTO u) {
-        if (u == null) {
+        if (!tieneRolAdmin() || u == null) {
             return;
         }
         this.usuarioHistorial = u;
@@ -174,26 +197,17 @@ public class UsuarioBean implements Serializable {
         this.nuevoRolCodigo = Rol.ROLE_RECEPCION.getCodigo();
     }
 
-    private UsuarioDTO obtenerUsuarioSesion() {
-        FacesContext fc = FacesContext.getCurrentInstance();
-        if (fc == null || fc.getExternalContext() == null) {
-            return null;
-        }
-        Object attr = fc.getExternalContext().getSessionMap().get(LoginBean.SESSION_USER_KEY);
-        return (attr instanceof UsuarioDTO u) ? u : null;
-    }
-
     private boolean tieneRolAdmin() {
-        UsuarioDTO u = obtenerUsuarioSesion();
-        if (u == null) {
-            return false;
-        }
-        return Rol.ROLE_ADMIN == Rol.fromCodigo(u.getRolCodigo()) || u.getIdRol() == Rol.ROLE_ADMIN.getIdRol();
+        return SesionUsuario.esAdmin(SesionUsuario.actual());
     }
 
+    /** Solo se invoca tras validar el rol Administrador, por lo que siempre existe un usuario en sesion. */
     private int obtenerIdActor() {
-        UsuarioDTO u = obtenerUsuarioSesion();
-        return u != null && u.getIdUsuario() > 0 ? u.getIdUsuario() : 1;
+        UsuarioDTO u = SesionUsuario.actual();
+        if (u == null || u.getIdUsuario() <= 0) {
+            throw new IllegalStateException("La sesión expiró. Inicie sesión nuevamente.");
+        }
+        return u.getIdUsuario();
     }
 
     private void agregarMensaje(FacesMessage.Severity sev, String resumen, String detalle) {
@@ -229,6 +243,8 @@ public class UsuarioBean implements Serializable {
     public UsuarioDTO getUsuarioEnEdicion() { return usuarioEnEdicion; }
     public String getMotivoEdicion() { return motivoEdicion; }
     public void setMotivoEdicion(String motivoEdicion) { this.motivoEdicion = motivoEdicion; }
+    public String getRolEdicionCodigo() { return rolEdicionCodigo; }
+    public void setRolEdicionCodigo(String rolEdicionCodigo) { this.rolEdicionCodigo = rolEdicionCodigo; }
     public UsuarioDTO getUsuarioHistorial() { return usuarioHistorial; }
     public List<ReservaDTO> getHistorialReservas() { return historialReservas; }
 }

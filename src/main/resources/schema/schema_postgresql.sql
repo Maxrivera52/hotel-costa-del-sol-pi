@@ -226,6 +226,10 @@ CREATE TABLE auditoria (
 CREATE INDEX idx_reservas_hab_fechas ON reservas (id_habitacion, estado, fecha_checkin, fecha_checkout);
 CREATE INDEX idx_reservas_tipo_fechas ON reservas (id_tipo_habitacion, estado, fecha_checkin, fecha_checkout);
 CREATE INDEX idx_pagos_operacion ON pagos (numero_operacion);
+-- Un mismo numero de operacion bancaria no puede registrarse dos veces (RN07). Los pagos en
+-- ventanilla sin numero de operacion se guardan como 'OP-DIRECTO' y quedan fuera de la restriccion.
+CREATE UNIQUE INDEX uq_pagos_numero_operacion ON pagos (LOWER(TRIM(numero_operacion)))
+    WHERE numero_operacion IS NOT NULL AND TRIM(numero_operacion) <> '' AND numero_operacion <> 'OP-DIRECTO';
 CREATE INDEX idx_bloqueos_hab_fechas ON bloqueos_habitacion (id_habitacion, activo, fecha_inicio, fecha_fin);
 CREATE INDEX idx_paquete_detalles_paquete ON paquete_detalles (id_paquete, orden);
 CREATE INDEX idx_reserva_servicios_reserva ON reserva_servicios_detalle (id_reserva);

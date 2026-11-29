@@ -168,14 +168,11 @@ public class ComprobantePdfService implements IComprobantePdfService {
             totals.setHorizontalAlignment(Element.ALIGN_RIGHT);
             totals.setSpacingAfter(14);
 
-            if (esFactura) {
-                BigDecimal valorVenta = totalGeneral.divide(IGV_DIVISOR, 2, RoundingMode.HALF_UP);
-                BigDecimal igv = totalGeneral.subtract(valorVenta).setScale(2, RoundingMode.HALF_UP);
-                addTotalRow(totals, "Valor de Venta:", "S/ " + valorVenta, normalFont);
-                addTotalRow(totals, "IGV (18%):", "S/ " + igv, normalFont);
-            } else {
-                addTotalRow(totals, "Op. Gravada / Subtotal:", "S/ " + totalGeneral, normalFont);
-            }
+            // Los precios incluyen IGV: boleta y factura desglosan el valor de venta y el 18% de IGV
+            BigDecimal valorVenta = totalGeneral.divide(IGV_DIVISOR, 2, RoundingMode.HALF_UP);
+            BigDecimal igv = totalGeneral.subtract(valorVenta).setScale(2, RoundingMode.HALF_UP);
+            addTotalRow(totals, esFactura ? "Valor de Venta:" : "Op. Gravada (Valor de Venta):", "S/ " + valorVenta, normalFont);
+            addTotalRow(totals, "IGV (18%):", "S/ " + igv, normalFont);
             addTotalRow(totals, "TOTAL GENERAL:", "S/ " + totalGeneral, sectionFont);
             addTotalRow(totals, "Total Pagado Verificado:", "S/ " + totalPagado, normalFont);
             addTotalRow(totals, "Saldo Pendiente:", "S/ " + saldo, boldFont);

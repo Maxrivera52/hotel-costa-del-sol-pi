@@ -197,11 +197,15 @@ public class HabitacionBean implements Serializable {
             agregarMensajeError("Acceso Denegado (RBAC)", "No cuenta con permisos para modificar el estado de las habitaciones.");
             return;
         }
-        boolean ok = habitacionService.actualizarEstado(hab.getIdHabitacion(), nuevoEstado, obtenerIdActor());
-        if (ok) {
-            hab.setEstado(nuevoEstado);
-            cargarDatos();
-            agregarMensajeInfo("Estado Actualizado", "Habitación " + hab.getNumero() + " cambió a estado " + nuevoEstado);
+        try {
+            boolean ok = habitacionService.actualizarEstado(hab.getIdHabitacion(), nuevoEstado, obtenerIdActor());
+            if (ok) {
+                hab.setEstado(nuevoEstado);
+                cargarDatos();
+                agregarMensajeInfo("Estado Actualizado", "Habitación " + hab.getNumero() + " cambió a estado " + nuevoEstado);
+            }
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            agregarMensajeError("Operación Rechazada", e.getMessage());
         }
     }
 

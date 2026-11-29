@@ -31,8 +31,22 @@ class AuditRequestContextTest {
                 AuditRequestContext.resolveClientIp("  ", "192.168.1.50"));
         assertEquals("127.0.0.1",
                 AuditRequestContext.resolveClientIp(null, ""));
-        assertEquals(45,
-                AuditRequestContext.resolveClientIp("12345678901234567890123456789012345678901234567890", null).length());
+        // Un valor que no es una direccion IP nunca llega a la bitacora
+        assertEquals("127.0.0.1",
+                AuditRequestContext.resolveClientIp("12345678901234567890123456789012345678901234567890", null));
+    }
+
+    @Test
+    @DisplayName("No debe confiar en X-Forwarded-For cuando la peticion llega directo desde una direccion publica")
+    void shouldIgnoreForwardedHeaderFromPublicPeer() {
+        assertEquals("200.1.2.3", AuditRequestContext.resolveClientIp("10.0.0.5", "200.1.2.3"));
+    }
+
+    @Test
+    @DisplayName("Tras un proxy de confianza debe tomar la direccion que agrego el proxy, no la que envio el cliente")
+    void shouldTakeAddressAppendedByTrustedProxy() {
+        assertEquals("200.5.6.7", AuditRequestContext.resolveClientIp("1.2.3.4, 200.5.6.7", "10.0.0.1"));
+        assertEquals("200.5.6.7", AuditRequestContext.resolveClientIp("1.2.3.4, 200.5.6.7, 172.16.0.2", "127.0.0.1"));
     }
 
     @Test
@@ -60,14 +74,15 @@ class AuditRequestContextTest {
     @DisplayName("AuditoriaDAO debe resolver IP desde AuditRequestContext cuando ipAddress no fue especificado")
     void shouldUseContextIpInAuditoriaDaoWhenBlank() {
         AuditRequestContext.setClientIp("190.42.88.19");
-        AuditoriaDAO dao = new AuditoriaDAO();
         AuditoriaDTO dto = new AuditoriaDTO();
         dto.setModulo("SEGURIDAD");
         dto.setAccion("TEST_IP_AUDIT");
         dto.setDescripcion("Prueba de propagacion de IP real desde contexto ThreadLocal");
 
-        dao.registrarEvento(dto);
+        // Se prueba la resolucion de IP sin insertar filas en la bitacora real
+        assertEquals("190.42.88.19", AuditoriaDAO.resolverIpEfectiva(dto));
 
-        assertEquals("190.42.88.19", dto.getIpAddress());
+        dto.setIpAddress(" 181.10.20.30 ");
+        assertEquals("181.10.20.30", AuditoriaDAO.resolverIpEfectiva(dto));
     }
 }

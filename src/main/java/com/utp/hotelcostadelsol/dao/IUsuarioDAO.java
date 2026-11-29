@@ -13,6 +13,12 @@ public interface IUsuarioDAO {
 
     Optional<UsuarioDTO> findById(int idUsuario);
 
+    /**
+     * Resuelve el ID de la cuenta a la que pertenece un identificador de acceso (usuario o correo),
+     * exista o no una contrasena valida. Permite contar los intentos fallidos por cuenta.
+     */
+    Optional<Integer> findIdByIdentificador(String identificador);
+
     List<UsuarioDTO> findAll();
 
     List<UsuarioDTO> findByFiltro(String query, Integer idRol, String estado);

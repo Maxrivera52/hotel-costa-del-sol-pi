@@ -145,10 +145,15 @@
                                     <label class="form-label fw-semibold">Huéspedes:</label>
                                     <h:inputText value="#{reservaBean.reservaEnEdicion.numeroHuespedes}" styleClass="form-control"/>
                                 </div>
-                                <div class="col-md-2">
+                                <h:panelGroup rendered="#{loginBean.esPersonalOperativo}" layout="block" styleClass="col-md-2">
                                     <label class="form-label fw-semibold">Extras (S/):</label>
                                     <h:inputText value="#{reservaBean.reservaEnEdicion.precioServiciosExtra}" styleClass="form-control"/>
-                                </div>
+                                </h:panelGroup>
+                                <h:panelGroup rendered="#{loginBean.esCliente}" layout="block" styleClass="col-md-2">
+                                    <label class="form-label fw-semibold">Extras contratados:</label>
+                                    <input type="text" class="form-control bg-light text-muted" readonly="readonly"
+                                           value="S/ #{reservaBean.reservaEnEdicion.precioServiciosExtra}"/>
+                                </h:panelGroup>
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Comentarios:</label>
                                     <h:inputText value="#{reservaBean.reservaEnEdicion.comentarios}" styleClass="form-control"/>
@@ -242,13 +247,21 @@
                 <div class="card-body p-4 bg-white">
                     <h:form id="formReserva">
                         <div class="row g-3">
-                            <div class="col-md-4">
+                            <h:panelGroup rendered="#{loginBean.esPersonalOperativo}" layout="block" styleClass="col-md-4">
+                                <label class="form-label fw-semibold">Cliente Titular de la Reserva:</label>
+                                <h:selectOneMenu value="#{reservaBean.nuevaReserva.idCliente}" styleClass="form-select">
+                                    <f:selectItem itemValue="0" itemLabel="-- Seleccione un cliente registrado --"/>
+                                    <f:selectItems value="#{reservaBean.listaClientes}" var="cli"
+                                                   itemValue="#{cli.idUsuario}"
+                                                   itemLabel="#{cli.nombreCompleto} (#{cli.documentoTipo} #{cli.documentoNumero})"/>
+                                </h:selectOneMenu>
+                            </h:panelGroup>
+
+                            <h:panelGroup rendered="#{loginBean.esCliente}" layout="block" styleClass="col-md-4">
                                 <label class="form-label fw-semibold">Nombre del Huésped / Cliente:</label>
                                 <h:inputText value="#{reservaBean.nuevaReserva.nombreCliente}"
-                                             readonly="#{loginBean.esCliente}"
-                                             styleClass="form-control #{loginBean.esCliente ? 'bg-light' : ''}"
-                                             required="true"/>
-                            </div>
+                                             readonly="true" styleClass="form-control bg-light"/>
+                            </h:panelGroup>
 
                             <div class="col-md-4">
                                 <label class="form-label fw-semibold">Categoría de Habitación:</label>

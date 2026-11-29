@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import org.mockito.InOrder;
+
 /**
  * Pruebas unitarias TDD para ReservaService validando cotizaciones, solapamientos,
  * capacidad maxima, fechas pasadas, idempotencia y buscador de disponibilidad.
@@ -168,6 +170,7 @@ class ReservaServiceTest {
     @DisplayName("Debe rechazar exceso de capacidad maxima y fechas pasadas")
     void shouldRejectCapacityOverflowAndPastCheckin() {
         ReservaDTO pasada = new ReservaDTO();
+        pasada.setIdCliente(3);
         pasada.setIdTipoHabitacion(1);
         pasada.setNumeroHuespedes(1);
         pasada.setFechaCheckin(LocalDate.now().minusDays(1));
@@ -178,6 +181,7 @@ class ReservaServiceTest {
         when(tipoHabitacionDAO.findById(1)).thenReturn(Optional.of(simple));
 
         ReservaDTO exceso = new ReservaDTO();
+        exceso.setIdCliente(3);
         exceso.setIdTipoHabitacion(1);
         exceso.setNumeroHuespedes(3);
         exceso.setFechaCheckin(LocalDate.now().plusDays(1));
@@ -196,6 +200,7 @@ class ReservaServiceTest {
         when(reservaDAO.findByClaveIdempotencia("key-abc-123")).thenReturn(Optional.of(existente));
 
         ReservaDTO reintento = new ReservaDTO();
+        reintento.setIdCliente(3);
         reintento.setIdTipoHabitacion(1);
         reintento.setNumeroHuespedes(1);
         reintento.setFechaCheckin(LocalDate.now().plusDays(1));
@@ -250,7 +255,7 @@ class ReservaServiceTest {
 
         ReservaDTO modificada = reservaService.modificarReserva(
                 12, 2, null, LocalDate.now().plusDays(3), LocalDate.now().plusDays(6),
-                2, new BigDecimal("40.00"), true, "Cambio de fechas", 3, false
+                2, new BigDecimal("40.00"), true, "Cambio de fechas", 2, true
         );
 
         assertEquals(new BigDecimal("580.00"), modificada.getMontoTotal());
@@ -346,5 +351,182 @@ class ReservaServiceTest {
         assertEquals("Paquete Matrimonial", guardada.getTituloPaquete());
         verify(mockDetalleDAO, times(2)).save(any(ReservaServicioDetalleDTO.class));
         verify(auditoriaDAO, times(1)).registrarEvento(any());
+    }
+
+    private ReservaDTO nuevaReserva(int idTipo, Integer idHabitacion, int huespedes) {
+        ReservaDTO nueva = new ReservaDTO();
+        nueva.setIdCliente(3);
+        nueva.setNombreCliente("Joel Cori");
+        nueva.setIdTipoHabitacion(idTipo);
+        nueva.setIdHabitacion(idHabitacion);
+        nueva.setNumeroHuespedes(huespedes);
+        nueva.setFechaCheckin(LocalDate.now().plusDays(4));
+        nueva.setFechaCheckout(LocalDate.now().plusDays(6));
+        return nueva;
+    }
+
+    @Test
+    @DisplayName("Debe rechazar la reserva de una habitacion concreta cuando la categoria ya esta completa con reservas sin habitacion asignada")
+    void shouldRejectRoomBookingWhenCategoryIsFullWithUnassignedReservations() {
+        TipoHabitacionDTO presidencial = new TipoHabitacionDTO(5, "suite_pres", "Suite Presidencial", "VIP", new BigDecimal("550.00"), 4);
+        HabitacionDTO hab501 = new HabitacionDTO(9, 5, "501", 5, "Suite Presidencial", "DISPONIBLE", new BigDecimal("550.00"), "");
+
+        when(tipoHabitacionDAO.findById(5)).thenReturn(Optional.of(presidencial));
+        when(habitacionDAO.findById(9)).thenReturn(Optional.of(hab501));
+        when(habitacionDAO.findByFiltro("", 5)).thenReturn(List.of(hab501));
+        // La unica suite ya esta comprometida por una reserva web sin habitacion asignada
+        when(reservaDAO.contarReservasSolapadasPorTipo(eq(5), any(), any(), isNull())).thenReturn(1);
+
+        assertThrows(IllegalStateException.class, () -> reservaService.crearReserva(nuevaReserva(5, 9, 2)));
+        verify(reservaDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Debe rechazar una habitacion que no pertenece a la categoria reservada")
+    void shouldRejectRoomOfDifferentCategory() {
+        TipoHabitacionDTO presidencial = new TipoHabitacionDTO(5, "suite_pres", "Suite Presidencial", "VIP", new BigDecimal("550.00"), 4);
+        HabitacionDTO hab101 = new HabitacionDTO(1, 1, "101", 1, "Simple", "DISPONIBLE", new BigDecimal("120.00"), "");
+
+        when(tipoHabitacionDAO.findById(5)).thenReturn(Optional.of(presidencial));
+        when(habitacionDAO.findById(1)).thenReturn(Optional.of(hab101));
+
+        assertThrows(IllegalArgumentException.class, () -> reservaService.crearReserva(nuevaReserva(5, 1, 2)));
+        verify(reservaDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Debe bloquear la categoria antes de contar el cupo para que dos reservas simultaneas no pasen a la vez")
+    void shouldLockCategoryBeforeCountingCapacity() {
+        TipoHabitacionDTO suite = new TipoHabitacionDTO(4, "suite_jr", "Suite Junior", "VIP", new BigDecimal("320.00"), 2);
+        HabitacionDTO hab402 = new HabitacionDTO(8, 4, "402", 4, "Suite Junior", "DISPONIBLE", new BigDecimal("320.00"), "");
+        when(tipoHabitacionDAO.findById(4)).thenReturn(Optional.of(suite));
+        when(habitacionDAO.findByFiltro("", 4)).thenReturn(List.of(hab402));
+        when(reservaDAO.contarReservasSolapadasPorTipo(eq(4), any(), any(), isNull())).thenReturn(0);
+        when(reservaDAO.save(any(ReservaDTO.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        reservaService.crearReserva(nuevaReserva(4, null, 2));
+
+        InOrder orden = inOrder(reservaDAO);
+        orden.verify(reservaDAO).bloquearTipoHabitacion(4);
+        orden.verify(reservaDAO).contarReservasSolapadasPorTipo(eq(4), any(), any(), isNull());
+        orden.verify(reservaDAO).save(any(ReservaDTO.class));
+    }
+
+    @Test
+    @DisplayName("Debe exigir un cliente titular para registrar la reserva")
+    void shouldRequireClientForReservation() {
+        ReservaDTO sinCliente = nuevaReserva(4, null, 2);
+        sinCliente.setIdCliente(null);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> reservaService.crearReserva(sinCliente));
+        assertTrue(ex.getMessage().toLowerCase().contains("cliente"));
+        verify(reservaDAO, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Un cliente no puede reducir los cargos de paquete y servicios al modificar su reserva")
+    void shouldKeepExtrasWhenClientModifies() {
+        LocalDate checkin = LocalDate.now().plusDays(3);
+        LocalDate checkout = LocalDate.now().plusDays(5);
+        ReservaDTO actual = new ReservaDTO(20, "WYN-2026-PAQ020", 3, "Joel Cori",
+                2, "Deluxe", null, "Sin asignar", checkin, checkout,
+                2, new BigDecimal("360.00"), new BigDecimal("1000.00"), new BigDecimal("1360.00"),
+                "PENDIENTE", "WEB", "");
+        actual.setIdPaquete(1);
+        TipoHabitacionDTO deluxe = new TipoHabitacionDTO(2, "deluxe", "Deluxe", "Desc", new BigDecimal("180.00"), 2);
+        HabitacionDTO h201 = new HabitacionDTO(3, 2, "201", 2, "Deluxe", "DISPONIBLE", new BigDecimal("180.00"), "");
+
+        when(reservaDAO.findById(20)).thenReturn(Optional.of(actual));
+        when(tipoHabitacionDAO.findById(2)).thenReturn(Optional.of(deluxe));
+        when(habitacionDAO.findByFiltro("", 2)).thenReturn(List.of(h201));
+        when(reservaDAO.contarReservasSolapadasPorTipo(eq(2), any(), any(), eq(20))).thenReturn(0);
+        when(reservaDAO.updateReserva(any(ReservaDTO.class))).thenReturn(true);
+
+        ReservaDTO modificada = reservaService.modificarReserva(
+                20, 2, null, checkin, checkout, 2, BigDecimal.ZERO, false, "Sin extras por favor", 3, false);
+
+        assertEquals(new BigDecimal("1000.00"), modificada.getPrecioServiciosExtra());
+        assertEquals(new BigDecimal("1360.00"), modificada.getMontoTotal());
+        assertEquals(1, modificada.getIdPaquete());
+    }
+
+    @Test
+    @DisplayName("La habitacion asignada por recepcion se conserva cuando el cliente modifica su reserva sin cambiar de categoria")
+    void shouldKeepAssignedRoomWhenClientModifies() {
+        LocalDate checkin = LocalDate.now().plusDays(2);
+        LocalDate checkout = LocalDate.now().plusDays(5);
+        ReservaDTO actual = new ReservaDTO(21, "WYN-2026-P201GH", 3, "Joel Cori",
+                2, "Deluxe", 3, "201", checkin, checkout,
+                2, new BigDecimal("540.00"), BigDecimal.ZERO, new BigDecimal("540.00"),
+                "CONFIRMADA", "WEB", "");
+        TipoHabitacionDTO deluxe = new TipoHabitacionDTO(2, "deluxe", "Deluxe", "Desc", new BigDecimal("180.00"), 2);
+        HabitacionDTO h201 = new HabitacionDTO(3, 2, "201", 2, "Deluxe", "DISPONIBLE", new BigDecimal("180.00"), "");
+
+        when(reservaDAO.findById(21)).thenReturn(Optional.of(actual));
+        when(tipoHabitacionDAO.findById(2)).thenReturn(Optional.of(deluxe));
+        when(habitacionDAO.findById(3)).thenReturn(Optional.of(h201));
+        when(habitacionDAO.findByFiltro("", 2)).thenReturn(List.of(h201));
+        when(reservaDAO.contarReservasSolapadasPorTipo(eq(2), any(), any(), eq(21))).thenReturn(0);
+        when(reservaDAO.updateReserva(any(ReservaDTO.class))).thenReturn(true);
+
+        ReservaDTO modificada = reservaService.modificarReserva(
+                21, 2, null, checkin, checkout, 2, null, false, "Llegare tarde", 3, false);
+
+        assertEquals(3, modificada.getIdHabitacion());
+        assertEquals("201", modificada.getNumeroHabitacion());
+    }
+
+    @Test
+    @DisplayName("El buscador de disponibilidad cotiza con la misma tarifa que cobra la reserva")
+    void shouldQuoteAvailabilityWithTheRateChargedByTheReservation() {
+        TipoHabitacionDTO suite = new TipoHabitacionDTO(4, "suite_jr", "Suite Junior", "VIP", new BigDecimal("320.00"), 2);
+        // La habitacion tiene una tarifa propia distinta a la tarifa base de su categoria
+        HabitacionDTO hab402 = new HabitacionDTO(8, 4, "402", 4, "Suite Junior", "DISPONIBLE", new BigDecimal("400.00"), "");
+        LocalDate checkin = LocalDate.now().plusDays(2);
+        LocalDate checkout = LocalDate.now().plusDays(4);
+
+        when(tipoHabitacionDAO.findAll()).thenReturn(List.of(suite));
+        when(tipoHabitacionDAO.findById(4)).thenReturn(Optional.of(suite));
+        when(habitacionDAO.findAll()).thenReturn(List.of(hab402));
+
+        List<DisponibilidadDTO> resultados = reservaService.consultarDisponibilidad(checkin, checkout, 2);
+        CotizacionDTO cotizacion = reservaService.calcularCotizacion(4, checkin, checkout, BigDecimal.ZERO);
+
+        assertEquals(1, resultados.size());
+        assertEquals(cotizacion.getMontoTotal(), resultados.get(0).getImporteTotal());
+        assertEquals(new BigDecimal("320.00"), resultados.get(0).getPrecioPorNoche());
+    }
+
+    @Test
+    @DisplayName("Si el guardado falla, el extra manual del formulario no queda inflado para el reintento")
+    void shouldRestoreManualExtrasWhenSaveFails() {
+        IPaqueteDAO mockPaqueteDAO = mock(IPaqueteDAO.class);
+        IServicioAdicionalDAO mockServicioDAO = mock(IServicioAdicionalDAO.class);
+        IReservaServicioDetalleDAO mockDetalleDAO = mock(IReservaServicioDetalleDAO.class);
+        ReservaService fullService = new ReservaService(
+                reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO,
+                bloqueoHabitacionDAO, mockPaqueteDAO, mockServicioDAO, mockDetalleDAO,
+                TransactionRunner::directExecute
+        );
+        TipoHabitacionDTO suite = new TipoHabitacionDTO(4, "suite_jr", "Suite Junior", "VIP", new BigDecimal("320.00"), 2);
+        HabitacionDTO hab402 = new HabitacionDTO(8, 4, "402", 4, "Suite Junior", "DISPONIBLE", new BigDecimal("320.00"), "");
+        PaqueteDTO paquete = new PaqueteDTO(1, "matrimonial", "Paquete Matrimonial", "Romántico",
+                new BigDecimal("850.00"), "Desde S/. 850", "Desc", "Nota", "img.jpg", true, List.of());
+
+        when(tipoHabitacionDAO.findById(4)).thenReturn(Optional.of(suite));
+        when(habitacionDAO.findByFiltro("", 4)).thenReturn(List.of(hab402));
+        when(reservaDAO.contarReservasSolapadasPorTipo(eq(4), any(), any(), isNull())).thenReturn(0);
+        when(mockPaqueteDAO.findById(1)).thenReturn(Optional.of(paquete));
+        when(reservaDAO.save(any(ReservaDTO.class))).thenThrow(new RuntimeException("Error al guardar la reserva en base de datos"));
+
+        ReservaDTO nueva = nuevaReserva(4, null, 2);
+        nueva.setIdPaquete(1);
+        nueva.setPrecioServiciosExtra(new BigDecimal("20.00"));
+
+        assertThrows(RuntimeException.class, () -> fullService.crearReservaConServicios(nueva, List.of()));
+
+        assertEquals(new BigDecimal("20.00"), nueva.getPrecioServiciosExtra());
+        assertNull(nueva.getCodigoReserva());
     }
 }

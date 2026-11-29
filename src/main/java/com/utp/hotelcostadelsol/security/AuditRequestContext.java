@@ -33,22 +33,75 @@ public final class AuditRequestContext {
     }
 
     /**
-     * Resuelve la IP real priorizando la cabecera X-Forwarded-For sobre remoteAddr.
+     * Resuelve la IP real del cliente sin confiar en datos que el propio cliente puede escribir.
+     * <ul>
+     *   <li>Si la conexion llega directamente desde una direccion publica, esa es la IP del cliente
+     *       y la cabecera X-Forwarded-For se ignora.</li>
+     *   <li>Si llega desde un proxy de la red interna, se recorre X-Forwarded-For de derecha a
+     *       izquierda y se toma la primera direccion publica: es la que agrego el proxy. Lo que el
+     *       cliente haya escrito a la izquierda no se usa.</li>
+     * </ul>
+     * Los valores que no son direcciones IP se descartan.
      */
     public static String resolveClientIp(String xForwardedFor, String remoteAddr) {
-        String candidate = null;
+        String remote = esDireccionIp(remoteAddr) ? remoteAddr.trim() : null;
+        if (remote != null && !esDireccionInterna(remote)) {
+            return remote;
+        }
+
         if (StringUtils.isNotBlank(xForwardedFor)) {
-            String firstSegment = StringUtils.substringBefore(xForwardedFor, ",");
-            if (StringUtils.isNotBlank(firstSegment)) {
-                candidate = firstSegment.trim();
+            String[] cadena = xForwardedFor.split(",");
+            String primeraValida = null;
+            for (int i = cadena.length - 1; i >= 0; i--) {
+                String candidata = cadena[i].trim();
+                if (!esDireccionIp(candidata)) {
+                    continue;
+                }
+                if (!esDireccionInterna(candidata)) {
+                    return candidata;
+                }
+                primeraValida = candidata;
+            }
+            if (primeraValida != null) {
+                // Toda la cadena es interna (cliente de intranet): la mas cercana al origen
+                return primeraValida;
             }
         }
-        if (StringUtils.isBlank(candidate) && StringUtils.isNotBlank(remoteAddr)) {
-            candidate = remoteAddr.trim();
+        return remote != null ? remote : DEFAULT_IP;
+    }
+
+    private static boolean esDireccionIp(String valor) {
+        if (StringUtils.isBlank(valor)) {
+            return false;
         }
-        if (StringUtils.isBlank(candidate)) {
-            return DEFAULT_IP;
+        String v = valor.trim();
+        if (v.length() > MAX_IP_LENGTH) {
+            return false;
         }
-        return StringUtils.left(candidate, MAX_IP_LENGTH);
+        if (v.matches("\\d{1,3}(\\.\\d{1,3}){3}")) {
+            for (String octeto : v.split("\\.")) {
+                if (Integer.parseInt(octeto) > 255) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return v.contains(":") && v.matches("[0-9a-fA-F:.]+");
+    }
+
+    private static boolean esDireccionInterna(String ip) {
+        String v = ip.trim().toLowerCase();
+        if (v.contains(":")) {
+            return v.equals("::1") || v.equals("0:0:0:0:0:0:0:1")
+                    || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
+        }
+        String[] o = v.split("\\.");
+        int a = Integer.parseInt(o[0]);
+        int b = Integer.parseInt(o[1]);
+        return a == 10 || a == 127
+                || (a == 192 && b == 168)
+                || (a == 172 && b >= 16 && b <= 31)
+                || (a == 169 && b == 254)
+                || (a == 100 && b >= 64 && b <= 127);
     }
 }

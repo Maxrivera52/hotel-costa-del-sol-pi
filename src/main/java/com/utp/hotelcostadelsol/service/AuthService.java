@@ -7,6 +7,7 @@ import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
 import com.utp.hotelcostadelsol.dao.UsuarioDAO;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
+import com.utp.hotelcostadelsol.security.AuditRequestContext;
 import com.utp.hotelcostadelsol.security.LoginAttemptLimiter;
 import com.utp.hotelcostadelsol.security.PasswordEncoder;
 import com.utp.hotelcostadelsol.security.Rol;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Servicio de negocio para la autenticacion de usuarios, control de intentos fallidos,
@@ -24,6 +26,8 @@ public class AuthService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthService.class);
     private static final LoginAttemptLimiter SHARED_LIMITER = new LoginAttemptLimiter();
+    /** Un nombre de usuario nunca tiene forma de correo, asi no puede coincidir con el correo de otra cuenta. */
+    private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9._-]{3,50}$");
 
     private final IUsuarioDAO usuarioDAO;
     private final IAuditoriaDAO auditoriaDAO;
@@ -57,15 +61,20 @@ public class AuthService {
             return null;
         }
 
-        if (loginAttemptLimiter.estaBloqueado(cleanId)) {
+        // Los intentos se cuentan por cuenta y por direccion de origen: usuario y correo de una misma
+        // cuenta comparten contador, y los fallos de un tercero no bloquean al titular en otra direccion.
+        String claveIntentos = claveDeIntentos(cleanId);
+
+        if (loginAttemptLimiter.estaBloqueado(claveIntentos)) {
             registrarAuditoria(null, cleanId, "LOGIN_BLOQUEADO",
                     "Acceso bloqueado temporalmente por exceso de intentos fallidos para '" + cleanId + "'");
             throw new IllegalStateException("Demasiados intentos fallidos. Acceso bloqueado temporalmente por 15 minutos.");
         }
 
-        Optional<UsuarioDTO> opt = usuarioDAO.validarCredenciales(cleanId, StringUtils.trimToEmpty(password));
+        // La contrasena se compara tal como se escribio: el registro tampoco la recorta
+        Optional<UsuarioDTO> opt = usuarioDAO.validarCredenciales(cleanId, password);
         if (opt.isPresent()) {
-            loginAttemptLimiter.limpiarIntentos(cleanId);
+            loginAttemptLimiter.limpiarIntentos(claveIntentos);
             UsuarioDTO u = opt.get();
             u.setPasswordHash(null);
             registrarAuditoria(u.getIdUsuario(), u.getUsername(), "LOGIN_EXITOSO",
@@ -73,10 +82,26 @@ public class AuthService {
             return u;
         }
 
-        loginAttemptLimiter.registrarFallo(cleanId);
+        loginAttemptLimiter.registrarFallo(claveIntentos);
         registrarAuditoria(null, cleanId, "LOGIN_FALLIDO",
-                "Credenciales invalidas para identificador '" + cleanId + "' (intento #" + loginAttemptLimiter.obtenerIntentos(cleanId) + ")");
+                "Credenciales invalidas para identificador '" + cleanId + "' (intento #" + loginAttemptLimiter.obtenerIntentos(claveIntentos) + ")");
         return null;
+    }
+
+    private String claveDeIntentos(String identificador) {
+        Optional<Integer> idCuenta = usuarioDAO.findIdByIdentificador(identificador);
+        String cuenta = (idCuenta != null && idCuenta.isPresent()) ? "cuenta:" + idCuenta.get() : identificador;
+        String ip = AuditRequestContext.getClientIp();
+        return StringUtils.isBlank(ip) ? cuenta : cuenta + "|" + ip.trim();
+    }
+
+    /**
+     * Valida el formato del nombre de usuario: 3 a 50 caracteres entre letras, numeros, punto,
+     * guion y guion bajo. Al excluir la arroba, un usuario no puede coincidir con el correo de otra cuenta.
+     */
+    public static void validarNombreUsuario(String username) {
+        Preconditions.checkArgument(username != null && USERNAME_PATTERN.matcher(username).matches(),
+                "El nombre de usuario debe tener de 3 a 50 caracteres y solo puede contener letras, números, punto, guion y guion bajo.");
     }
 
     /**
@@ -106,8 +131,7 @@ public class AuthService {
         Preconditions.checkArgument(StringUtils.isNotBlank(cleanDocNum), "El numero de documento es obligatorio.");
         Preconditions.checkArgument(esCorreoValido(cleanEmail), "Ingrese un correo electronico valido.");
         Preconditions.checkArgument(StringUtils.isNotBlank(cleanTelefono), "El telefono es obligatorio.");
-        Preconditions.checkArgument(StringUtils.isNotBlank(cleanUser) && cleanUser.length() >= 3,
-                "El nombre de usuario debe tener al menos 3 caracteres.");
+        validarNombreUsuario(cleanUser);
         Preconditions.checkArgument(StringUtils.isNotBlank(password) && password.length() >= 6,
                 "La contrasena debe tener al menos 6 caracteres.");
 
@@ -210,7 +234,9 @@ public class AuthService {
 
         if (cambiaPassword) {
             String nuevoHash = PasswordEncoder.hashPassword(nuevaPassword);
-            usuarioDAO.actualizarPassword(idUsuario, nuevoHash);
+            if (!usuarioDAO.actualizarPassword(idUsuario, nuevoHash)) {
+                throw new IllegalStateException("Sus datos se actualizaron, pero no se pudo guardar la nueva contraseña. Inténtelo nuevamente.");
+            }
         }
 
         registrarAuditoria(idUsuario, actual.getUsername(), "ACTUALIZAR_PERFIL",

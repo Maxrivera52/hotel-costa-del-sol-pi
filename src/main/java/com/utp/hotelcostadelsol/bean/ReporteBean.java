@@ -2,7 +2,7 @@ package com.utp.hotelcostadelsol.bean;
 
 import com.utp.hotelcostadelsol.model.dto.ReporteIngresosResumenDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
-import com.utp.hotelcostadelsol.security.Rol;
+import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
 import com.utp.hotelcostadelsol.service.IReporteExportService;
 import com.utp.hotelcostadelsol.service.ReporteService;
@@ -42,6 +42,11 @@ public class ReporteBean implements Serializable {
     }
 
     public void generar() {
+        if (!tieneRolAdmin()) {
+            // Los reportes gerenciales solo se generan para el Administrador
+            this.resumen = null;
+            return;
+        }
         try {
             LocalDate ini = LocalDate.parse(StringUtils.trimToEmpty(fechaInicioStr));
             LocalDate fin = LocalDate.parse(StringUtils.trimToEmpty(fechaFinStr));
@@ -97,15 +102,7 @@ public class ReporteBean implements Serializable {
     }
 
     private boolean tieneRolAdmin() {
-        FacesContext fc = FacesContext.getCurrentInstance();
-        if (fc == null || fc.getExternalContext() == null) {
-            return false;
-        }
-        Object attr = fc.getExternalContext().getSessionMap().get(LoginBean.SESSION_USER_KEY);
-        if (attr instanceof UsuarioDTO u) {
-            return Rol.ROLE_ADMIN == Rol.fromCodigo(u.getRolCodigo()) || u.getIdRol() == Rol.ROLE_ADMIN.getIdRol();
-        }
-        return false;
+        return SesionUsuario.esAdmin(SesionUsuario.actual());
     }
 
     public String getFechaInicioStr() { return fechaInicioStr; }

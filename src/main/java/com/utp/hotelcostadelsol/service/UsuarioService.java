@@ -12,6 +12,7 @@ import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.PasswordEncoder;
 import com.utp.hotelcostadelsol.security.Rol;
+import com.utp.hotelcostadelsol.security.SessionRevocationRegistry;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Comparator;
@@ -62,8 +63,7 @@ public class UsuarioService {
         Preconditions.checkArgument(StringUtils.isNotBlank(cleanDocNum), "El numero de documento es obligatorio.");
         Preconditions.checkArgument(esCorreoValido(cleanEmail), "Ingrese un correo electronico valido.");
         Preconditions.checkArgument(StringUtils.isNotBlank(cleanTelefono), "El telefono es obligatorio.");
-        Preconditions.checkArgument(StringUtils.isNotBlank(cleanUser) && cleanUser.length() >= 3,
-                "El nombre de usuario debe tener al menos 3 caracteres.");
+        AuthService.validarNombreUsuario(cleanUser);
         Preconditions.checkArgument(StringUtils.isNotBlank(password) && password.length() >= 6,
                 "La contrasena debe tener al menos 6 caracteres.");
 
@@ -169,8 +169,44 @@ public class UsuarioService {
 
         boolean ok = usuarioDAO.actualizarEstadoUsuario(idUsuario, normEstado);
         if (ok) {
+            if ("INACTIVO".equals(normEstado)) {
+                // La cuenta desactivada pierde tambien las sesiones que ya tuviera abiertas
+                SessionRevocationRegistry.revoke(idUsuario);
+            }
             registrarAuditoria(idAdmin, "CAMBIAR_ESTADO_USUARIO",
                     "Cuenta '" + actual.getUsername() + "' cambiada a " + normEstado + ". Motivo: " + cleanMotivo);
+        }
+        return ok;
+    }
+
+    /**
+     * Cambia el rol de una cuenta dejando el motivo en la bitacora (CU09 / RF12). El administrador
+     * no puede cambiar su propio rol, y la cuenta afectada debe volver a iniciar sesion.
+     */
+    public boolean cambiarRol(int idUsuario, Rol nuevoRol, String motivo, int idAdmin) {
+        Preconditions.checkArgument(idUsuario > 0, "ID de usuario invalido.");
+        Preconditions.checkNotNull(nuevoRol, "Debe seleccionar un rol valido.");
+        String cleanMotivo = StringUtils.trimToEmpty(motivo);
+        Preconditions.checkArgument(StringUtils.isNotBlank(cleanMotivo),
+                "Debe indicar el motivo del cambio de rol.");
+
+        if (idUsuario == idAdmin) {
+            throw new IllegalStateException("No puede cambiar el rol de su propia cuenta de administrador en sesión.");
+        }
+
+        UsuarioDTO actual = usuarioDAO.findById(idUsuario)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+        if (actual.getIdRol() == nuevoRol.getIdRol()) {
+            return false;
+        }
+
+        boolean ok = usuarioDAO.actualizarRolUsuario(idUsuario, nuevoRol.getIdRol());
+        if (ok) {
+            // La sesion abierta conserva el rol anterior: se revoca para que el cambio aplique de inmediato
+            SessionRevocationRegistry.revoke(idUsuario);
+            registrarAuditoria(idAdmin, "CAMBIAR_ROL_USUARIO",
+                    "Cuenta '" + actual.getUsername() + "' cambió de rol " + actual.getRolCodigo()
+                            + " a " + nuevoRol.getCodigo() + ". Motivo: " + cleanMotivo);
         }
         return ok;
     }

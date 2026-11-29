@@ -28,6 +28,12 @@ public interface IReservaDAO {
 
     List<Integer> findHabitacionesOcupadasEnRango(LocalDate checkin, LocalDate checkout);
 
+    /**
+     * Toma un bloqueo de fila sobre la categoria dentro de la transaccion en curso, de modo que
+     * las reservas simultaneas de un mismo tipo validen su cupo una despues de otra.
+     */
+    void bloquearTipoHabitacion(int idTipoHabitacion);
+
     ReservaDTO save(ReservaDTO reserva);
 
     boolean updateReserva(ReservaDTO reserva);

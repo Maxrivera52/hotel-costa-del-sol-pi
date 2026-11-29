@@ -21,6 +21,8 @@ import java.util.Map;
 public class LoginBean implements Serializable {
     private static final long serialVersionUID = 1L;
     public static final String SESSION_USER_KEY = "usuarioLogueado";
+    /** Instante (epoch ms) del inicio de sesion; permite revocar sesiones anteriores a un cambio de cuenta. */
+    public static final String SESSION_LOGIN_TS_KEY = "usuarioLogueadoDesde";
 
     private String username;
     private String password;
@@ -43,6 +45,7 @@ public class LoginBean implements Serializable {
                     ExternalContext ec = fc.getExternalContext();
                     Map<String, Object> sessionMap = ec.getSessionMap();
                     sessionMap.put(SESSION_USER_KEY, user);
+                    sessionMap.put(SESSION_LOGIN_TS_KEY, System.currentTimeMillis());
                     fc.addMessage(null, new FacesMessage(
                             FacesMessage.SEVERITY_INFO,
                             "Bienvenido",

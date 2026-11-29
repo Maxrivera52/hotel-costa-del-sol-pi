@@ -127,4 +127,60 @@ class UsuarioServiceTest {
         assertEquals("WYN-2", historial.get(0).getCodigoReserva());
         assertEquals("WYN-1", historial.get(1).getCodigoReserva());
     }
+
+    @org.junit.jupiter.api.AfterEach
+    void clearRevocations() {
+        com.utp.hotelcostadelsol.security.SessionRevocationRegistry.clear();
+    }
+
+    private UsuarioDTO usuario(int id, Rol rol) {
+        return new UsuarioDTO(id, rol.getIdRol(), rol.getCodigo(), rol.getNombre(),
+                "user" + id, "Usuario " + id, "user" + id + "@hotel.com", "ACTIVO");
+    }
+
+    @Test
+    @DisplayName("Al desactivar una cuenta se revocan sus sesiones abiertas")
+    void shouldRevokeSessionsWhenAccountIsDeactivated() {
+        long inicioSesion = System.currentTimeMillis() - 60_000L;
+        when(usuarioDAO.findById(3)).thenReturn(Optional.of(usuario(3, Rol.ROLE_CLIENTE)));
+        when(usuarioDAO.actualizarEstadoUsuario(3, "INACTIVO")).thenReturn(true);
+
+        usuarioService.cambiarEstadoCuenta(3, "INACTIVO", "Solicitud de baja", 1);
+
+        assertTrue(com.utp.hotelcostadelsol.security.SessionRevocationRegistry.isRevoked(3, inicioSesion));
+    }
+
+    @Test
+    @DisplayName("Debe cambiar el rol de una cuenta con motivo auditado y revocar sus sesiones abiertas")
+    void shouldChangeRoleWithAuditAndRevokeSessions() {
+        long inicioSesion = System.currentTimeMillis() - 60_000L;
+        when(usuarioDAO.findById(4)).thenReturn(Optional.of(usuario(4, Rol.ROLE_CLIENTE)));
+        when(usuarioDAO.actualizarRolUsuario(4, Rol.ROLE_RECEPCION.getIdRol())).thenReturn(true);
+
+        assertTrue(usuarioService.cambiarRol(4, Rol.ROLE_RECEPCION, "Contratado en recepcion", 1));
+
+        verify(usuarioDAO).actualizarRolUsuario(4, Rol.ROLE_RECEPCION.getIdRol());
+        verify(auditoriaDAO).registrarEvento(any());
+        assertTrue(com.utp.hotelcostadelsol.security.SessionRevocationRegistry.isRevoked(4, inicioSesion));
+    }
+
+    @Test
+    @DisplayName("El cambio de rol exige motivo y no permite que el administrador cambie su propio rol")
+    void shouldRejectRoleChangeWithoutReasonOrOnOwnAccount() {
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarioService.cambiarRol(4, Rol.ROLE_RECEPCION, "  ", 1));
+        assertThrows(IllegalStateException.class,
+                () -> usuarioService.cambiarRol(1, Rol.ROLE_CLIENTE, "Prueba", 1));
+        verify(usuarioDAO, never()).actualizarRolUsuario(anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("Debe rechazar la creacion de un usuario cuyo nombre de usuario tiene forma de correo")
+    void shouldRejectCreatingUserWithEmailLikeUsername() {
+        assertThrows(IllegalArgumentException.class, () -> usuarioService.crearUsuario(
+                "Recep Tres", "DNI", "70998878", "recep3@hotel.com", "999111222",
+                "admin@hotel.com", "clave123", Rol.ROLE_RECEPCION, 1
+        ));
+        verify(usuarioDAO, never()).crearUsuarioConRol(any(), anyString());
+    }
 }

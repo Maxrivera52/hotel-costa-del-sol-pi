@@ -4,28 +4,34 @@ import com.google.common.base.Preconditions;
 import com.utp.hotelcostadelsol.config.DatabaseConfig;
 import com.utp.hotelcostadelsol.config.TransactionRunner;
 import com.utp.hotelcostadelsol.dao.AuditoriaDAO;
+import com.utp.hotelcostadelsol.dao.BloqueoHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.EstanciaDAO;
 import com.utp.hotelcostadelsol.dao.HabitacionDAO;
 import com.utp.hotelcostadelsol.dao.HuespedEstanciaDAO;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
+import com.utp.hotelcostadelsol.dao.IBloqueoHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IEstanciaDAO;
 import com.utp.hotelcostadelsol.dao.IHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IHuespedEstanciaDAO;
 import com.utp.hotelcostadelsol.dao.IPagoDAO;
 import com.utp.hotelcostadelsol.dao.IReservaDAO;
+import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
 import com.utp.hotelcostadelsol.dao.PagoDAO;
 import com.utp.hotelcostadelsol.dao.ReservaDAO;
+import com.utp.hotelcostadelsol.dao.UsuarioDAO;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
+import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -44,28 +50,42 @@ public class RecepcionService {
     private final IPagoDAO pagoDAO;
     private final IAuditoriaDAO auditoriaDAO;
     private final IHuespedEstanciaDAO huespedEstanciaDAO;
+    private final IBloqueoHabitacionDAO bloqueoHabitacionDAO;
+    private final IUsuarioDAO usuarioDAO;
     private final TransactionRunner transactionRunner;
 
     public RecepcionService() {
         this(new ReservaDAO(), new HabitacionDAO(), new EstanciaDAO(), new PagoDAO(),
-                new AuditoriaDAO(), new HuespedEstanciaDAO(), DatabaseConfig::executeInTransaction);
+                new AuditoriaDAO(), new HuespedEstanciaDAO(), new BloqueoHabitacionDAO(), new UsuarioDAO(),
+                DatabaseConfig::executeInTransaction);
     }
 
     public RecepcionService(IReservaDAO reservaDAO, IHabitacionDAO habitacionDAO,
                             IEstanciaDAO estanciaDAO, IPagoDAO pagoDAO, IAuditoriaDAO auditoriaDAO) {
         this(reservaDAO, habitacionDAO, estanciaDAO, pagoDAO, auditoriaDAO,
-                new HuespedEstanciaDAO(), TransactionRunner::directExecute);
+                new HuespedEstanciaDAO(), new BloqueoHabitacionDAO(), new UsuarioDAO(),
+                TransactionRunner::directExecute);
     }
 
     public RecepcionService(IReservaDAO reservaDAO, IHabitacionDAO habitacionDAO,
                             IEstanciaDAO estanciaDAO, IPagoDAO pagoDAO, IAuditoriaDAO auditoriaDAO,
                             IHuespedEstanciaDAO huespedEstanciaDAO, TransactionRunner transactionRunner) {
+        this(reservaDAO, habitacionDAO, estanciaDAO, pagoDAO, auditoriaDAO, huespedEstanciaDAO,
+                new BloqueoHabitacionDAO(), new UsuarioDAO(), transactionRunner);
+    }
+
+    public RecepcionService(IReservaDAO reservaDAO, IHabitacionDAO habitacionDAO,
+                            IEstanciaDAO estanciaDAO, IPagoDAO pagoDAO, IAuditoriaDAO auditoriaDAO,
+                            IHuespedEstanciaDAO huespedEstanciaDAO, IBloqueoHabitacionDAO bloqueoHabitacionDAO,
+                            IUsuarioDAO usuarioDAO, TransactionRunner transactionRunner) {
         this.reservaDAO = Preconditions.checkNotNull(reservaDAO, "IReservaDAO requerido");
         this.habitacionDAO = Preconditions.checkNotNull(habitacionDAO, "IHabitacionDAO requerido");
         this.estanciaDAO = Preconditions.checkNotNull(estanciaDAO, "IEstanciaDAO requerido");
         this.pagoDAO = Preconditions.checkNotNull(pagoDAO, "IPagoDAO requerido");
         this.auditoriaDAO = Preconditions.checkNotNull(auditoriaDAO, "IAuditoriaDAO requerido");
         this.huespedEstanciaDAO = Preconditions.checkNotNull(huespedEstanciaDAO, "IHuespedEstanciaDAO requerido");
+        this.bloqueoHabitacionDAO = Preconditions.checkNotNull(bloqueoHabitacionDAO, "IBloqueoHabitacionDAO requerido");
+        this.usuarioDAO = Preconditions.checkNotNull(usuarioDAO, "IUsuarioDAO requerido");
         this.transactionRunner = Preconditions.checkNotNull(transactionRunner, "TransactionRunner requerido");
     }
 
@@ -108,9 +128,16 @@ public class RecepcionService {
             if (monto != null) {
                 Preconditions.checkArgument(monto.compareTo(BigDecimal.ZERO) > 0, "El importe del pago debe ser positivo.");
             }
-            BigDecimal montoFinal = monto != null ? monto : reserva.getMontoTotal();
-            Preconditions.checkArgument(montoFinal != null && montoFinal.compareTo(BigDecimal.ZERO) > 0,
-                    "El importe del pago debe ser positivo.");
+
+            // El importe nunca supera lo que la reserva aun debe; en blanco se cobra exactamente el saldo.
+            BigDecimal saldoPendiente = calcularSaldoPendiente(idReserva);
+            if (saldoPendiente.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalStateException("La reserva " + reserva.getCodigoReserva()
+                        + " no tiene saldo pendiente; no corresponde registrar otro pago.");
+            }
+            BigDecimal montoFinal = monto != null ? monto : saldoPendiente;
+            Preconditions.checkArgument(montoFinal.compareTo(saldoPendiente) <= 0,
+                    "El importe (S/ " + montoFinal + ") supera el saldo pendiente de la reserva (S/ " + saldoPendiente + ").");
 
             String cleanOperacion = StringUtils.trimToNull(numeroOperacion);
             if (cleanOperacion != null && pagoDAO.existeNumeroOperacion(cleanOperacion)) {
@@ -167,15 +194,38 @@ public class RecepcionService {
                 throw new IllegalStateException(detalle);
             }
 
+            LocalDate hoy = LocalDate.now();
+            if (reserva.getFechaCheckout() != null && !hoy.isBefore(reserva.getFechaCheckout())) {
+                throw new IllegalStateException("La estadía de la reserva " + reserva.getCodigoReserva()
+                        + " terminó el " + reserva.getFechaCheckout() + "; ya no admite Check-in.");
+            }
+
             HabitacionDTO habitacion = habitacionDAO.findById(idHabitacion)
                     .orElseThrow(() -> new IllegalArgumentException("Habitacion no encontrada con ID: " + idHabitacion));
 
+            if (!habitacion.isActivo()) {
+                throw new IllegalStateException("La habitación " + habitacion.getNumero() + " se encuentra desactivada.");
+            }
+            if (reserva.getIdTipoHabitacion() != null && habitacion.getIdTipo() != reserva.getIdTipoHabitacion()) {
+                throw new IllegalStateException("La habitación " + habitacion.getNumero()
+                        + " no pertenece a la categoría reservada (" + reserva.getNombreTipoHabitacion() + ").");
+            }
             if (!"DISPONIBLE".equalsIgnoreCase(habitacion.getEstado())) {
                 throw new IllegalStateException("La habitación " + habitacion.getNumero()
                         + " no está disponible (estado actual: " + habitacion.getEstado() + ").");
             }
 
-            if (reservaDAO.existeSolapamientoHabitacion(idHabitacion, reserva.getFechaCheckin(), reserva.getFechaCheckout(), idReserva)) {
+            // Serializa la asignacion con las reservas concurrentes de la misma categoria
+            reservaDAO.bloquearTipoHabitacion(habitacion.getIdTipo());
+
+            // La ocupacion real va desde hoy (si el huesped llega antes) hasta la salida reservada
+            LocalDate inicioOcupacion = (reserva.getFechaCheckin() == null || hoy.isBefore(reserva.getFechaCheckin()))
+                    ? hoy : reserva.getFechaCheckin();
+            if (bloqueoHabitacionDAO.existeBloqueoEnRango(idHabitacion, inicioOcupacion, reserva.getFechaCheckout())) {
+                throw new IllegalStateException("La habitación " + habitacion.getNumero()
+                        + " tiene un bloqueo programado durante la estadía.");
+            }
+            if (reservaDAO.existeSolapamientoHabitacion(idHabitacion, inicioOcupacion, reserva.getFechaCheckout(), idReserva)) {
                 throw new IllegalStateException("La habitación " + habitacion.getNumero()
                         + " tiene otra reserva superpuesta en las fechas de estadía.");
             }
@@ -209,10 +259,16 @@ public class RecepcionService {
 
             EstanciaDTO guardada = estanciaDAO.save(estancia);
             if (guardada.getIdEstancia() != null && guardada.getIdEstancia() > 0) {
+                // El titular se registra con el documento real de su cuenta
+                UsuarioDTO cliente = reserva.getIdCliente() != null
+                        ? usuarioDAO.findById(reserva.getIdCliente()).orElse(null) : null;
+                boolean tieneDocumento = cliente != null && StringUtils.isNotBlank(cliente.getDocumentoNumero());
                 HuespedEstanciaDTO titular = new HuespedEstanciaDTO(
                         null, guardada.getIdEstancia(),
                         StringUtils.defaultIfBlank(reserva.getNombreCliente(), "Titular"),
-                        "DNI", "TITULAR-" + reserva.getIdCliente(), true
+                        tieneDocumento ? StringUtils.defaultIfBlank(cliente.getDocumentoTipo(), "DNI") : "DNI",
+                        tieneDocumento ? cliente.getDocumentoNumero().trim() : "SIN DOCUMENTO REGISTRADO",
+                        true
                 );
                 huespedEstanciaDAO.save(titular);
                 for (HuespedEstanciaDTO acomp : validAcompanantes) {

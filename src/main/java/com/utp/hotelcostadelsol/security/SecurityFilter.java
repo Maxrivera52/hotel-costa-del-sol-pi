@@ -15,6 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -40,6 +43,15 @@ public class SecurityFilter extends HttpFilter {
             "/restaurante.xhtml", "/acerca.xhtml", "/contacto.xhtml", "/login.xhtml",
             "/registro.xhtml", "/acceso-denegado.xhtml"
     );
+
+    /** Vistas reservadas al Administrador. */
+    private static final Set<String> ADMIN_ONLY_VIEWS = ImmutableSet.of("/usuarios.xhtml", "/reportes.xhtml");
+
+    /** Vistas reservadas al personal operativo (Administrador y Recepcion). */
+    private static final Set<String> STAFF_ONLY_VIEWS = ImmutableSet.of("/recepcion.xhtml");
+
+    private static final String FACES_PREFIX = "/faces";
+    private static final String FACES_RESOURCE_PREFIX = "/jakarta.faces.resource/";
 
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -82,23 +94,31 @@ public class SecurityFilter extends HttpFilter {
                 return;
             }
 
+            // 3.1. Sesiones abiertas antes de desactivar la cuenta o cambiar su rol dejan de ser validas
+            if (isSessionRevoked(request, loggedUser)) {
+                LOGGER.warn("Sesion revocada para usuario '{}' (cuenta desactivada o rol modificado) | IP={}",
+                        loggedUser.getUsername(), clientIp);
+                HttpSession session = request.getSession(false);
+                if (session != null) {
+                    session.invalidate();
+                }
+                response.sendRedirect(contextPath + "/login.xhtml");
+                return;
+            }
+
             // 4. Control de Acceso Basado en Roles (RBAC)
             Rol userRol = resolveRol(loggedUser);
-            if (isAdminOnlyPath(path)) {
-                if (userRol != Rol.ROLE_ADMIN) {
-                    LOGGER.warn("Acceso denegado RBAC (solo ADMIN) para usuario '{}' ({}) en ruta: {}",
-                            loggedUser.getUsername(), userRol, path);
-                    response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
-                    return;
-                }
+            if (ADMIN_ONLY_VIEWS.contains(path) && userRol != Rol.ROLE_ADMIN) {
+                LOGGER.warn("Acceso denegado RBAC (solo ADMIN) para usuario '{}' ({}) en ruta: {}",
+                        loggedUser.getUsername(), userRol, path);
+                response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
+                return;
             }
-            if (isRecepcionOrAdminOnlyPath(path)) {
-                if (userRol != Rol.ROLE_ADMIN && userRol != Rol.ROLE_RECEPCION) {
-                    LOGGER.warn("Acceso denegado RBAC para usuario '{}' ({}) en ruta: {}",
-                            loggedUser.getUsername(), userRol, path);
-                    response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
-                    return;
-                }
+            if (STAFF_ONLY_VIEWS.contains(path) && userRol != Rol.ROLE_ADMIN && userRol != Rol.ROLE_RECEPCION) {
+                LOGGER.warn("Acceso denegado RBAC para usuario '{}' ({}) en ruta: {}",
+                        loggedUser.getUsername(), userRol, path);
+                response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
+                return;
             }
 
             chain.doFilter(request, response);
@@ -107,30 +127,89 @@ public class SecurityFilter extends HttpFilter {
         }
     }
 
-    private String extractPath(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        if (uri == null) {
-            return "/";
+    /**
+     * Devuelve la ruta de la vista solicitada en forma canonica: sin contexto, sin parametros
+     * de ruta (";x=..."), decodificada, sin el prefijo "/faces" y en minusculas. Todas las
+     * decisiones de acceso se toman sobre esta ruta, que es la misma que resuelve FacesServlet.
+     */
+    String extractPath(HttpServletRequest request) {
+        String servletPath = request.getServletPath();
+        String pathInfo = request.getPathInfo();
+        String path;
+        if (servletPath != null && (!servletPath.isEmpty() || pathInfo != null)) {
+            // El contenedor ya decodifico la ruta y descarto los parametros de ruta
+            path = servletPath + (pathInfo != null ? pathInfo : "");
+        } else {
+            path = request.getRequestURI() != null ? request.getRequestURI() : "/";
+            String contextPath = request.getContextPath();
+            if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
+                path = path.substring(contextPath.length());
+            }
+            path = decode(stripPathParameters(path));
         }
-        String contextPath = request.getContextPath();
-        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
-            uri = uri.substring(contextPath.length());
+
+        path = stripPathParameters(path).replace('\\', '/').replaceAll("/{2,}", "/");
+        if (!path.startsWith("/")) {
+            path = "/" + path;
         }
-        return uri.isEmpty() ? "/" : uri;
+        String lower = path.toLowerCase(Locale.ROOT);
+        while (lower.equals(FACES_PREFIX) || lower.startsWith(FACES_PREFIX + "/")) {
+            lower = lower.substring(FACES_PREFIX.length());
+            if (lower.isEmpty()) {
+                lower = "/";
+            }
+        }
+        return lower;
     }
 
+    private String stripPathParameters(String path) {
+        StringBuilder clean = new StringBuilder(path.length());
+        boolean insideParameter = false;
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (c == '/') {
+                insideParameter = false;
+                clean.append(c);
+            } else if (c == ';') {
+                insideParameter = true;
+            } else if (!insideParameter) {
+                clean.append(c);
+            }
+        }
+        return clean.toString();
+    }
+
+    private String decode(String path) {
+        try {
+            return URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException malformed) {
+            // Ruta mal codificada: se conserva tal cual y cae en la rama protegida por defecto
+            return path;
+        }
+    }
+
+    /**
+     * Un recurso es estatico solo si no es una vista Facelets ni contiene saltos de directorio,
+     * y ademas vive bajo un prefijo estatico o termina en una extension estatica conocida.
+     */
     private boolean isStaticResource(String path) {
-        if (path == null) {
+        if (path == null || path.contains("..")) {
             return false;
         }
-        String lower = path.toLowerCase();
+        // Los recursos JSF se sirven como /jakarta.faces.resource/archivo.css.xhtml y nunca son vistas
+        if (path.startsWith(FACES_RESOURCE_PREFIX)) {
+            return true;
+        }
+        if (path.contains(".xhtml")) {
+            return false;
+        }
         for (String prefix : STATIC_PREFIXES) {
-            if (lower.startsWith(prefix) || lower.contains(prefix)) {
+            if (path.startsWith(prefix)) {
                 return true;
             }
         }
         for (String ext : STATIC_EXTENSIONS) {
-            if (lower.endsWith(ext)) {
+            if (path.endsWith(ext)) {
                 return true;
             }
         }
@@ -144,13 +223,10 @@ public class SecurityFilter extends HttpFilter {
         return PUBLIC_VIEWS.contains(path);
     }
 
-    private boolean isAdminOnlyPath(String path) {
-        return "/usuarios.xhtml".equalsIgnoreCase(path) || path.startsWith("/usuarios")
-                || "/reportes.xhtml".equalsIgnoreCase(path) || path.startsWith("/reportes");
-    }
-
-    private boolean isRecepcionOrAdminOnlyPath(String path) {
-        return "/recepcion.xhtml".equalsIgnoreCase(path) || path.startsWith("/recepcion");
+    private boolean isSessionRevoked(HttpServletRequest request, UsuarioDTO user) {
+        HttpSession session = request.getSession(false);
+        Object loginTs = session != null ? session.getAttribute(LoginBean.SESSION_LOGIN_TS_KEY) : null;
+        return SessionRevocationRegistry.isRevoked(user.getIdUsuario(), loginTs instanceof Long ts ? ts : null);
     }
 
     private UsuarioDTO getLoggedUser(HttpServletRequest request) {

@@ -39,6 +39,15 @@ public class AuditoriaDAO implements IAuditoriaDAO {
     }
 
     /**
+     * IP que se registrara para el evento: la indicada en el DTO o, si falta, la de la peticion HTTP en curso.
+     */
+    public static String resolverIpEfectiva(AuditoriaDTO auditoria) {
+        return StringUtils.isNotBlank(auditoria.getIpAddress())
+                ? auditoria.getIpAddress().trim()
+                : StringUtils.defaultIfBlank(AuditRequestContext.getClientIp(), "127.0.0.1");
+    }
+
+    /**
      * Registra un evento en la bitacora de auditoria y en el log de seguridad Logback.
      *
      * @param auditoria DTO con los datos del evento
@@ -48,9 +57,7 @@ public class AuditoriaDAO implements IAuditoriaDAO {
         Preconditions.checkArgument(StringUtils.isNotBlank(auditoria.getModulo()), "El modulo es obligatorio");
         Preconditions.checkArgument(StringUtils.isNotBlank(auditoria.getAccion()), "La accion es obligatoria");
 
-        String ipEfectiva = StringUtils.isNotBlank(auditoria.getIpAddress())
-                ? auditoria.getIpAddress().trim()
-                : StringUtils.defaultIfBlank(AuditRequestContext.getClientIp(), "127.0.0.1");
+        String ipEfectiva = resolverIpEfectiva(auditoria);
         auditoria.setIpAddress(ipEfectiva);
 
         LOGGER.info("[AUDITORIA-{}] Accion={} | Usuario={} | IP={} | Detalle={}",
