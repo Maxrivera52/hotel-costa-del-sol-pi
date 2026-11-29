@@ -5,13 +5,16 @@ import com.utp.hotelcostadelsol.dao.DataAccessException;
 import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
+import jakarta.faces.context.PartialViewContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,6 +71,34 @@ class ErrorSistemaTest {
 
         assertEquals(Boolean.TRUE, requestMap.get(ErrorSistema.ATRIBUTO_PETICION));
         verify(facesContext, never()).addMessage(any(), any());
+    }
+
+    @Test
+    @DisplayName("Una falla de datos en una accion ajax agrega el aviso a lo que se redibuja, una sola vez")
+    void shouldRenderModalContainerOnAjaxDataFailure() {
+        PartialViewContext parcial = mock(PartialViewContext.class);
+        List<String> idsARedibujar = new ArrayList<>(List.of("mensajes"));
+        when(facesContext.getPartialViewContext()).thenReturn(parcial);
+        when(parcial.isAjaxRequest()).thenReturn(true);
+        when(parcial.getRenderIds()).thenReturn(idsARedibujar);
+
+        ErrorSistema.notificar(facesContext, "Error en Pago", fallaDeDatos());
+        ErrorSistema.notificar(facesContext, "Error en Pago", fallaDeDatos());
+
+        assertEquals(List.of("mensajes", ErrorSistema.ID_AVISO), idsARedibujar);
+    }
+
+    @Test
+    @DisplayName("Una falla de datos en una peticion normal no altera lo que se redibuja")
+    void shouldNotTouchRenderIdsOnFullRequestDataFailure() {
+        PartialViewContext parcial = mock(PartialViewContext.class);
+        when(facesContext.getPartialViewContext()).thenReturn(parcial);
+        when(parcial.isAjaxRequest()).thenReturn(false);
+
+        ErrorSistema.notificar(facesContext, "Error en Pago", fallaDeDatos());
+
+        verify(parcial, never()).getRenderIds();
+        assertEquals(Boolean.TRUE, requestMap.get(ErrorSistema.ATRIBUTO_PETICION));
     }
 
     @Test

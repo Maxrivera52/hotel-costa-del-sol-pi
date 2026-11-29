@@ -1,0 +1,38 @@
+/* Ventanas modales de los módulos operativos (plantilla WEB-INF/templates/modal.xhtml) */
+.app-modal .modal-header {
+    background-color: #1e2a3a;
+    color: #f9e7c2;
+    border-bottom: 2px solid #c7a44b;
+}
+
+.app-modal .modal-header .bi {
+    color: #c7a44b;
+}
+
+.app-modal .modal-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.app-modal .modal-footer {
+    background-color: #f8fafc;
+}
+
+.app-modal .form-label {
+    font-weight: 600;
+    font-size: 0.875rem;
+    margin-bottom: 0.25rem;
+}
+
+/* Mensajes flotantes (WEB-INF/templates/mensajes.xhtml): por encima del modal (1055) y su fondo */
+.app-mensajes {
+    position: fixed;
+    top: 5.25rem;
+    right: 1rem;
+    z-index: 1090;
+    width: min(26rem, calc(100vw - 2rem));
+}
+
+.app-mensajes .alert {
+    font-size: 0.9rem;
+}

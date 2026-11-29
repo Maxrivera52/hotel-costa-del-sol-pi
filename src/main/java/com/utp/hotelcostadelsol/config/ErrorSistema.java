@@ -3,9 +3,12 @@ package com.utp.hotelcostadelsol.config;
 import com.utp.hotelcostadelsol.dao.DataAccessException;
 import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.FacesContext;
+import jakarta.faces.context.PartialViewContext;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Collection;
 
 /**
  * Punto unico de la capa web para informar errores al usuario.
@@ -21,6 +24,8 @@ public final class ErrorSistema {
 
     /** Atributo de peticion que la plantilla layout.xhtml consulta para abrir la ventana modal. */
     public static final String ATRIBUTO_PETICION = "errorSistema";
+    /** Contenedor de layout.xhtml que aloja la ventana modal; se redibuja cuando la falla ocurre en una accion ajax. */
+    public static final String ID_AVISO = "avisoErrorSistema";
     /** Vista a la que se redirige cuando la falla no pudo mostrarse sobre la pagina actual. */
     public static final String VISTA_ERROR = "/error.xhtml";
 
@@ -86,8 +91,25 @@ public final class ErrorSistema {
 
     private static void registrarFalla(FacesContext fc, Throwable error) {
         LOGGER.error("Falla de acceso a datos atendiendo la peticion: {}", error.getMessage(), error);
-        if (fc != null && fc.getExternalContext() != null) {
-            fc.getExternalContext().getRequestMap().put(ATRIBUTO_PETICION, Boolean.TRUE);
+        marcarPeticion(fc);
+    }
+
+    /**
+     * Marca la peticion para que la plantilla abra la ventana modal. Una accion ajax solo redibuja los
+     * componentes que pidio, asi que ademas se le agrega el contenedor del aviso.
+     */
+    static void marcarPeticion(FacesContext fc) {
+        if (fc == null || fc.getExternalContext() == null) {
+            return;
+        }
+        fc.getExternalContext().getRequestMap().put(ATRIBUTO_PETICION, Boolean.TRUE);
+
+        PartialViewContext parcial = fc.getPartialViewContext();
+        if (parcial != null && parcial.isAjaxRequest()) {
+            Collection<String> idsARedibujar = parcial.getRenderIds();
+            if (idsARedibujar != null && !idsARedibujar.contains(ID_AVISO)) {
+                idsARedibujar.add(ID_AVISO);
+            }
         }
     }
 }

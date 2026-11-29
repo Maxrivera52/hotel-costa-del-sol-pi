@@ -2,6 +2,7 @@
                 xmlns:h="jakarta.faces.html"
                 xmlns:f="jakarta.faces.core"
                 xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
 
     <ui:define name="title">Hotel Costa del Sol - #{loginBean.esAdmin ? 'Gestión de Habitaciones' : 'Catálogo de Habitaciones'}</ui:define>
@@ -37,13 +38,13 @@
                     </h:panelGroup>
 
                     <h:panelGroup rendered="#{loginBean.esAdmin}">
-                        <button class="btn btn-primary fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseRegistro">
+                        <button class="btn btn-primary fw-semibold" type="button" data-bs-toggle="modal" data-bs-target="#modalNuevaHab">
                             <i class="bi bi-plus-circle me-1"></i> Nueva Habitación
                         </button>
-                        <button class="btn btn-outline-dark fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTipos">
+                        <button class="btn btn-outline-dark fw-semibold" type="button" data-bs-toggle="modal" data-bs-target="#modalTipos">
                             <i class="bi bi-tags me-1"></i> Categorías y Tarifas
                         </button>
-                        <button class="btn btn-outline-warning text-dark fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBloqueos">
+                        <button class="btn btn-outline-warning text-dark fw-semibold" type="button" data-bs-toggle="modal" data-bs-target="#modalBloqueos">
                             <i class="bi bi-calendar-x me-1"></i> Bloqueos por Fechas
                         </button>
                     </h:panelGroup>
@@ -56,143 +57,167 @@
                 </div>
             </div>
 
-            <h:messages globalOnly="true" showDetail="true" styleClass="alert alert-info list-unstyled py-2 px-3 mb-3"/>
+            <ui:include src="/WEB-INF/templates/mensajes.xhtml"/>
 
-            <!-- Formulario Colapsable de Registro: ROLE_ADMIN -->
+            <!-- Ventanas modales de administración (ROLE_ADMIN): no desplazan el listado ni recargan la página -->
             <h:panelGroup rendered="#{loginBean.esAdmin}">
-                <div class="collapse mb-4" id="collapseRegistro">
-                    <div class="card shadow-sm border-primary">
-                        <div class="card-header bg-primary text-white py-3">
-                            <h5 class="mb-0 fw-bold">
-                                <i class="bi bi-pencil-square me-2"></i> Registro de Habitación (Exclusivo Administrador)
-                            </h5>
-                        </div>
-                        <div class="card-body p-4 bg-light">
-                            <h:form id="formNuevaHab">
+
+                <!-- Nueva habitación -->
+                <ui:decorate template="/WEB-INF/templates/modal.xhtml">
+                    <ui:param name="modalId" value="modalNuevaHab"/>
+                    <ui:param name="modalTitulo" value="Nueva habitación"/>
+                    <ui:param name="modalIcono" value="bi-plus-circle"/>
+                    <ui:define name="contenido">
+                        <h:form id="formNuevaHab">
+                            <div class="modal-body">
                                 <div class="row g-3">
                                     <div class="col-md-3">
-                                        <label class="form-label fw-semibold">Número de Habitación:</label>
-                                        <h:inputText value="#{habitacionBean.nuevaHabitacion.numero}" styleClass="form-control" required="true"/>
+                                        <h:outputLabel for="numero" value="Número" styleClass="form-label"/>
+                                        <h:inputText id="numero" value="#{habitacionBean.nuevaHabitacion.numero}" styleClass="form-control"
+                                                     required="true" requiredMessage="El número de habitación es obligatorio."/>
                                     </div>
                                     <div class="col-md-2">
-                                        <label class="form-label fw-semibold">Piso:</label>
-                                        <h:inputText value="#{habitacionBean.nuevaHabitacion.piso}" styleClass="form-control"/>
+                                        <h:outputLabel for="piso" value="Piso" styleClass="form-label"/>
+                                        <h:inputText id="piso" value="#{habitacionBean.nuevaHabitacion.piso}" styleClass="form-control"
+                                                     converterMessage="El piso debe ser un número entero."/>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label fw-semibold">Tipo de Habitación:</label>
-                                        <h:selectOneMenu value="#{habitacionBean.nuevaHabitacion.idTipo}" styleClass="form-select">
-                                            <f:selectItems value="#{habitacionBean.listaTipos}" var="t" itemValue="#{t.idTipo}" itemLabel="#{t.nombre} (S/. #{t.precioBaseNoche})"/>
+                                        <h:outputLabel for="tipo" value="Categoría" styleClass="form-label"/>
+                                        <h:selectOneMenu id="tipo" value="#{habitacionBean.nuevaHabitacion.idTipo}" styleClass="form-select">
+                                            <f:selectItems value="#{habitacionBean.listaTipos}" var="t" itemValue="#{t.idTipo}" itemLabel="#{t.nombre} (S/ #{t.precioBaseNoche})"/>
                                         </h:selectOneMenu>
                                     </div>
                                     <div class="col-md-3">
-                                        <label class="form-label fw-semibold">Precio / Noche (S/.):</label>
-                                        <h:inputText value="#{habitacionBean.nuevaHabitacion.precioPorNoche}" styleClass="form-control"/>
+                                        <h:outputLabel for="precio" value="Tarifa / noche (S/)" styleClass="form-label"/>
+                                        <h:inputText id="precio" value="#{habitacionBean.nuevaHabitacion.precioPorNoche}" styleClass="form-control"
+                                                     converterMessage="La tarifa por noche debe ser un monto válido."/>
                                     </div>
-                                    <div class="col-md-9">
-                                        <label class="form-label fw-semibold">Observaciones / Ubicación:</label>
-                                        <h:inputText value="#{habitacionBean.nuevaHabitacion.observaciones}" styleClass="form-control"/>
-                                    </div>
-                                    <div class="col-md-3 d-flex align-items-end">
-                                        <h:commandButton value="Guardar Habitación"
-                                                         action="#{habitacionBean.guardarHabitacion}"
-                                                         styleClass="btn btn-success w-100 fw-bold"/>
+                                    <div class="col-12">
+                                        <h:outputLabel for="observaciones" value="Observaciones / ubicación" styleClass="form-label"/>
+                                        <h:inputText id="observaciones" value="#{habitacionBean.nuevaHabitacion.observaciones}" styleClass="form-control"/>
                                     </div>
                                 </div>
-                            </h:form>
-                        </div>
-                    </div>
-                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <h:commandButton value="Guardar habitación" action="#{habitacionBean.guardarHabitacion}"
+                                                 styleClass="btn btn-primary fw-semibold px-4" pt:data-modal-cerrar="modalNuevaHab">
+                                    <f:ajax execute="@form" render="@form :panelTabla :formBloqueos :mensajes"/>
+                                </h:commandButton>
+                            </div>
+                        </h:form>
+                    </ui:define>
+                </ui:decorate>
 
-                <!-- Panel de Edición de Habitación -->
-                <h:panelGroup rendered="#{habitacionBean.habitacionEnEdicion ne null}">
-                    <div class="card shadow-sm border-warning mb-4">
-                        <div class="card-header bg-warning text-dark py-3">
-                            <h6 class="mb-0 fw-bold">
-                                <i class="bi bi-pencil me-2"></i> Editando Habitación #{habitacionBean.habitacionEnEdicion.numero}
-                            </h6>
-                        </div>
-                        <div class="card-body bg-white">
-                            <h:form id="formEditarHab">
-                                <div class="row g-3">
-                                    <div class="col-md-2">
-                                        <label class="form-label fw-semibold">Número:</label>
-                                        <h:inputText value="#{habitacionBean.habitacionEnEdicion.numero}" styleClass="form-control" required="true"/>
+                <!-- Editar habitación: se abre desde el botón "Editar" de cada fila -->
+                <ui:decorate template="/WEB-INF/templates/modal.xhtml">
+                    <ui:param name="modalId" value="modalEditarHab"/>
+                    <ui:define name="titulo">
+                        <h:outputText id="tituloEditarHab" value="Editar habitación #{habitacionBean.habitacionEnEdicion.numero}"/>
+                    </ui:define>
+                    <ui:define name="contenido">
+                        <h:form id="formEditarHab">
+                            <div class="modal-body">
+                                <h:panelGroup layout="block" styleClass="row g-3" rendered="#{habitacionBean.habitacionEnEdicion ne null}">
+                                    <div class="col-md-3">
+                                        <h:outputLabel for="numero" value="Número" styleClass="form-label"/>
+                                        <h:inputText id="numero" value="#{habitacionBean.habitacionEnEdicion.numero}" styleClass="form-control"
+                                                     required="true" requiredMessage="El número de habitación es obligatorio."/>
                                     </div>
                                     <div class="col-md-2">
-                                        <label class="form-label fw-semibold">Piso:</label>
-                                        <h:inputText value="#{habitacionBean.habitacionEnEdicion.piso}" styleClass="form-control"/>
+                                        <h:outputLabel for="piso" value="Piso" styleClass="form-label"/>
+                                        <h:inputText id="piso" value="#{habitacionBean.habitacionEnEdicion.piso}" styleClass="form-control"
+                                                     converterMessage="El piso debe ser un número entero."/>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label fw-semibold">Categoría:</label>
-                                        <h:selectOneMenu value="#{habitacionBean.habitacionEnEdicion.idTipo}" styleClass="form-select">
+                                        <h:outputLabel for="tipo" value="Categoría" styleClass="form-label"/>
+                                        <h:selectOneMenu id="tipo" value="#{habitacionBean.habitacionEnEdicion.idTipo}" styleClass="form-select">
                                             <f:selectItems value="#{habitacionBean.listaTipos}" var="t" itemValue="#{t.idTipo}" itemLabel="#{t.nombre}"/>
                                         </h:selectOneMenu>
                                     </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label fw-semibold">Tarifa / Noche (S/):</label>
-                                        <h:inputText value="#{habitacionBean.habitacionEnEdicion.precioPorNoche}" styleClass="form-control"/>
+                                    <div class="col-md-3">
+                                        <h:outputLabel for="precio" value="Tarifa / noche (S/)" styleClass="form-label"/>
+                                        <h:inputText id="precio" value="#{habitacionBean.habitacionEnEdicion.precioPorNoche}" styleClass="form-control"
+                                                     converterMessage="La tarifa por noche debe ser un monto válido."/>
                                     </div>
-                                    <div class="col-md-8">
-                                        <label class="form-label fw-semibold">Observaciones:</label>
-                                        <h:inputText value="#{habitacionBean.habitacionEnEdicion.observaciones}" styleClass="form-control"/>
+                                    <div class="col-12">
+                                        <h:outputLabel for="observaciones" value="Observaciones" styleClass="form-label"/>
+                                        <h:inputText id="observaciones" value="#{habitacionBean.habitacionEnEdicion.observaciones}" styleClass="form-control"/>
                                     </div>
-                                    <div class="col-md-4 d-flex align-items-end gap-2">
-                                        <h:commandButton value="Cancelar" action="#{habitacionBean.cancelarEdicion}" immediate="true"
-                                                         styleClass="btn btn-outline-secondary w-50"/>
-                                        <h:commandButton value="Actualizar" action="#{habitacionBean.actualizarHabitacion}"
-                                                         styleClass="btn btn-warning fw-bold text-dark w-50"/>
-                                    </div>
-                                </div>
-                            </h:form>
-                        </div>
-                    </div>
-                </h:panelGroup>
+                                </h:panelGroup>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <!-- El formulario no se redibuja al guardar: si hay un error conserva lo escrito
+                                     y si todo sale bien el modal se cierra sin vaciarse a la vista -->
+                                <h:commandButton value="Actualizar" action="#{habitacionBean.actualizarHabitacion}"
+                                                 styleClass="btn btn-warning fw-bold text-dark px-4" pt:data-modal-cerrar="modalEditarHab">
+                                    <f:ajax execute="@form" render=":panelTabla :formBloqueos :mensajes"/>
+                                </h:commandButton>
+                            </div>
+                        </h:form>
+                    </ui:define>
+                </ui:decorate>
 
-                <!-- Panel Colapsable: Tipos de Habitación y Tarifas -->
-                <div class="collapse mb-4" id="collapseTipos">
-                    <div class="card shadow-sm border-dark">
-                        <div class="card-header bg-dark text-white py-3">
-                            <h6 class="mb-0 fw-bold"><i class="bi bi-tags-fill me-2"></i> Gestión de Categorías y Tarifas (Caché Guava)</h6>
-                        </div>
-                        <div class="card-body bg-white">
-                            <h:form id="formTipos" styleClass="mb-3">
+                <!-- Categorías y tarifas -->
+                <ui:decorate template="/WEB-INF/templates/modal.xhtml">
+                    <ui:param name="modalId" value="modalTipos"/>
+                    <ui:param name="modalTitulo" value="Categorías y tarifas"/>
+                    <ui:param name="modalIcono" value="bi-tags-fill"/>
+                    <ui:param name="modalTamano" value="modal-xl"/>
+                    <ui:define name="contenido">
+                        <div class="modal-body">
+                            <h:form id="formTipos" styleClass="border rounded bg-light p-3 mb-3">
+                                <div class="fw-bold small text-uppercase text-secondary mb-2">
+                                    #{habitacionBean.tipoEnEdicion.idTipo gt 0 ? 'Editando categoría' : 'Nueva categoría'}
+                                </div>
                                 <div class="row g-2 align-items-end">
                                     <div class="col-md-2">
-                                        <label class="form-label small fw-semibold">Código:</label>
-                                        <h:inputText value="#{habitacionBean.tipoEnEdicion.codigo}" styleClass="form-control form-control-sm" required="true"/>
+                                        <h:outputLabel for="codigo" value="Código" styleClass="form-label"/>
+                                        <h:inputText id="codigo" value="#{habitacionBean.tipoEnEdicion.codigo}" styleClass="form-control form-control-sm"
+                                                     required="true" requiredMessage="El código de la categoría es obligatorio."/>
                                     </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label small fw-semibold">Nombre Categoría:</label>
-                                        <h:inputText value="#{habitacionBean.tipoEnEdicion.nombre}" styleClass="form-control form-control-sm" required="true"/>
+                                    <div class="col-md-4">
+                                        <h:outputLabel for="nombre" value="Nombre de la categoría" styleClass="form-label"/>
+                                        <h:inputText id="nombre" value="#{habitacionBean.tipoEnEdicion.nombre}" styleClass="form-control form-control-sm"
+                                                     required="true" requiredMessage="El nombre de la categoría es obligatorio."/>
                                     </div>
                                     <div class="col-md-2">
-                                        <label class="form-label small fw-semibold">Tarifa Base (S/):</label>
-                                        <h:inputText value="#{habitacionBean.tipoEnEdicion.precioBaseNoche}" styleClass="form-control form-control-sm"/>
+                                        <h:outputLabel for="tarifa" value="Tarifa base (S/)" styleClass="form-label"/>
+                                        <h:inputText id="tarifa" value="#{habitacionBean.tipoEnEdicion.precioBaseNoche}" styleClass="form-control form-control-sm"
+                                                     converterMessage="La tarifa base debe ser un monto válido."/>
                                     </div>
-                                    <div class="col-md-1">
-                                        <label class="form-label small fw-semibold">Cap. Máx:</label>
-                                        <h:inputText value="#{habitacionBean.tipoEnEdicion.capacidadMaxima}" styleClass="form-control form-control-sm"/>
+                                    <div class="col-md-2">
+                                        <h:outputLabel for="capacidad" value="Capacidad máx." styleClass="form-label"/>
+                                        <h:inputText id="capacidad" value="#{habitacionBean.tipoEnEdicion.capacidadMaxima}" styleClass="form-control form-control-sm"
+                                                     converterMessage="La capacidad máxima debe ser un número entero."/>
                                     </div>
                                     <div class="col-md-2">
                                         <div class="form-check mb-1">
-                                            <h:selectBooleanCheckbox value="#{habitacionBean.tipoEnEdicion.activo}" styleClass="form-check-input"/>
-                                            <label class="form-check-label small fw-semibold">Activo</label>
+                                            <h:selectBooleanCheckbox id="activo" value="#{habitacionBean.tipoEnEdicion.activo}" styleClass="form-check-input"/>
+                                            <h:outputLabel for="activo" value="Activa" styleClass="form-check-label small fw-semibold"/>
                                         </div>
                                     </div>
-                                    <div class="col-md-2 d-flex gap-1">
-                                        <h:commandButton value="Guardar" action="#{habitacionBean.guardarTipo}" styleClass="btn btn-primary btn-sm w-100 fw-semibold"/>
-                                        <h:commandButton value="Nuevo" action="#{habitacionBean.limpiarTipoEnEdicion}" immediate="true" styleClass="btn btn-outline-secondary btn-sm"/>
+                                    <div class="col-md-8">
+                                        <h:outputLabel for="descripcion" value="Descripción" styleClass="form-label"/>
+                                        <h:inputText id="descripcion" value="#{habitacionBean.tipoEnEdicion.descripcion}" styleClass="form-control form-control-sm"/>
                                     </div>
-                                    <div class="col-12">
-                                        <label class="form-label small fw-semibold">Descripción:</label>
-                                        <h:inputText value="#{habitacionBean.tipoEnEdicion.descripcion}" styleClass="form-control form-control-sm"/>
+                                    <div class="col-md-4 d-flex gap-2">
+                                        <h:commandButton value="Guardar categoría" action="#{habitacionBean.guardarTipo}"
+                                                         styleClass="btn btn-primary btn-sm fw-semibold w-50 order-2">
+                                            <f:ajax execute="@form" render="@form :formTablaTipos :panelTabla :formFiltro :formNuevaHab :mensajes"/>
+                                        </h:commandButton>
+                                        <h:commandButton value="Limpiar" action="#{habitacionBean.limpiarTipoEnEdicion}"
+                                                         styleClass="btn btn-outline-secondary btn-sm w-50 order-1">
+                                            <f:ajax execute="@this" render="@form" resetValues="true"/>
+                                        </h:commandButton>
                                     </div>
                                 </div>
                             </h:form>
 
                             <h:form id="formTablaTipos">
                                 <div class="table-responsive">
-                                    <h:dataTable value="#{habitacionBean.todosTipos}" var="tp" styleClass="table table-sm table-bordered mb-0">
+                                    <h:dataTable value="#{habitacionBean.todosTipos}" var="tp" styleClass="table table-sm table-hover align-middle mb-0">
                                         <h:column><f:facet name="header">Código</f:facet><code>#{tp.codigo}</code></h:column>
                                         <h:column><f:facet name="header">Nombre</f:facet>#{tp.nombre}</h:column>
                                         <h:column><f:facet name="header">Tarifa</f:facet>S/ #{tp.precioBaseNoche}</h:column>
@@ -200,53 +225,68 @@
                                         <h:column><f:facet name="header">Estado</f:facet><span class="badge #{tp.activo ? 'bg-success' : 'bg-secondary'}">#{tp.activo ? 'ACTIVO' : 'INACTIVO'}</span></h:column>
                                         <h:column>
                                             <f:facet name="header">Editar</f:facet>
-                                            <h:commandButton value="Editar" action="#{habitacionBean.seleccionarTipoParaEditar(tp)}" styleClass="btn btn-outline-primary btn-sm"/>
+                                            <h:commandButton value="Editar" action="#{habitacionBean.seleccionarTipoParaEditar(tp)}" styleClass="btn btn-outline-primary btn-sm">
+                                                <f:ajax execute="@this" render=":formTipos :mensajes" resetValues="true"/>
+                                            </h:commandButton>
                                         </h:column>
                                     </h:dataTable>
                                 </div>
                             </h:form>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Panel Colapsable: Bloqueos Programados por Fechas (CU08) -->
-                <div class="collapse mb-4" id="collapseBloqueos">
-                    <div class="card shadow-sm border-warning">
-                        <div class="card-header bg-warning text-dark py-3">
-                            <h6 class="mb-0 fw-bold"><i class="bi bi-calendar-x-fill me-2"></i> Programar Bloqueo de Habitación por Intervalo de Fechas</h6>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
                         </div>
-                        <div class="card-body bg-white">
-                            <h:form id="formBloqueos" styleClass="mb-3">
+                    </ui:define>
+                </ui:decorate>
+
+                <!-- Bloqueos programados por fechas (CU08) -->
+                <ui:decorate template="/WEB-INF/templates/modal.xhtml">
+                    <ui:param name="modalId" value="modalBloqueos"/>
+                    <ui:param name="modalTitulo" value="Bloqueos por fechas"/>
+                    <ui:param name="modalIcono" value="bi-calendar-x-fill"/>
+                    <ui:param name="modalTamano" value="modal-xl"/>
+                    <ui:define name="contenido">
+                        <div class="modal-body">
+                            <h:form id="formBloqueos" styleClass="border rounded bg-light p-3 mb-3">
+                                <div class="fw-bold small text-uppercase text-secondary mb-2">Programar bloqueo</div>
                                 <div class="row g-2 align-items-end">
                                     <div class="col-md-3">
-                                        <label class="form-label small fw-semibold">Habitación:</label>
-                                        <h:selectOneMenu value="#{habitacionBean.idHabitacionBloqueo}" styleClass="form-select form-select-sm">
+                                        <h:outputLabel for="habitacion" value="Habitación" styleClass="form-label"/>
+                                        <h:selectOneMenu id="habitacion" value="#{habitacionBean.idHabitacionBloqueo}" styleClass="form-select form-select-sm">
                                             <f:selectItems value="#{habitacionBean.listaHabitaciones}" var="hb" itemValue="#{hb.idHabitacion}"
                                                            itemLabel="Hab. #{hb.numero} (#{hb.tipoNombre})"/>
                                         </h:selectOneMenu>
                                     </div>
                                     <div class="col-md-2">
-                                        <label class="form-label small fw-semibold">Desde (YYYY-MM-DD):</label>
-                                        <h:inputText value="#{habitacionBean.bloqueoInicioStr}" styleClass="form-control form-control-sm" required="true"/>
+                                        <h:outputLabel for="desde" value="Desde" styleClass="form-label"/>
+                                        <h:inputText id="desde" value="#{habitacionBean.bloqueoInicioStr}" styleClass="form-control form-control-sm" pt:type="date"
+                                                     required="true" requiredMessage="Indique la fecha de inicio del bloqueo."/>
                                     </div>
                                     <div class="col-md-2">
-                                        <label class="form-label small fw-semibold">Hasta (YYYY-MM-DD):</label>
-                                        <h:inputText value="#{habitacionBean.bloqueoFinStr}" styleClass="form-control form-control-sm" required="true"/>
+                                        <h:outputLabel for="hasta" value="Hasta" styleClass="form-label"/>
+                                        <h:inputText id="hasta" value="#{habitacionBean.bloqueoFinStr}" styleClass="form-control form-control-sm" pt:type="date"
+                                                     required="true" requiredMessage="Indique la fecha de fin del bloqueo."/>
                                     </div>
                                     <div class="col-md-3">
-                                        <label class="form-label small fw-semibold">Motivo del Bloqueo:</label>
-                                        <h:inputText value="#{habitacionBean.bloqueoMotivo}" styleClass="form-control form-control-sm" required="true"/>
+                                        <h:outputLabel for="motivo" value="Motivo" styleClass="form-label"/>
+                                        <h:inputText id="motivo" value="#{habitacionBean.bloqueoMotivo}" styleClass="form-control form-control-sm"
+                                                     required="true" requiredMessage="El motivo del bloqueo es obligatorio."/>
                                     </div>
                                     <div class="col-md-2">
-                                        <h:commandButton value="Programar Bloqueo" action="#{habitacionBean.programarBloqueo}"
-                                                         styleClass="btn btn-warning btn-sm w-100 fw-bold text-dark"/>
+                                        <h:commandButton value="Programar bloqueo" action="#{habitacionBean.programarBloqueo}"
+                                                         styleClass="btn btn-warning btn-sm w-100 fw-bold text-dark">
+                                            <f:ajax execute="@form" render="@form :formTablaBloqueos :panelTabla :mensajes"/>
+                                        </h:commandButton>
                                     </div>
                                 </div>
                             </h:form>
 
                             <h:form id="formTablaBloqueos">
-                                <div class="table-responsive">
-                                    <h:dataTable value="#{habitacionBean.bloqueosActivos}" var="blq" styleClass="table table-sm table-striped mb-0">
+                                <h:panelGroup rendered="#{empty habitacionBean.bloqueosActivos}">
+                                    <p class="text-muted small mb-0">No hay bloqueos programados.</p>
+                                </h:panelGroup>
+                                <h:panelGroup layout="block" styleClass="table-responsive" rendered="#{not empty habitacionBean.bloqueosActivos}">
+                                    <h:dataTable value="#{habitacionBean.bloqueosActivos}" var="blq" styleClass="table table-sm table-hover align-middle mb-0">
                                         <h:column><f:facet name="header">Habitación</f:facet><strong>Hab. #{blq.numeroHabitacion}</strong></h:column>
                                         <h:column><f:facet name="header">Inicio</f:facet>#{blq.fechaInicio}</h:column>
                                         <h:column><f:facet name="header">Fin</f:facet>#{blq.fechaFin}</h:column>
@@ -254,14 +294,19 @@
                                         <h:column>
                                             <f:facet name="header">Acción</f:facet>
                                             <h:commandButton value="Levantar" action="#{habitacionBean.levantarBloqueo(blq)}"
-                                                             styleClass="btn btn-outline-danger btn-sm"/>
+                                                             styleClass="btn btn-outline-danger btn-sm">
+                                                <f:ajax execute="@this" render=":formTablaBloqueos :panelTabla :mensajes"/>
+                                            </h:commandButton>
                                         </h:column>
                                     </h:dataTable>
-                                </div>
+                                </h:panelGroup>
                             </h:form>
                         </div>
-                    </div>
-                </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        </div>
+                    </ui:define>
+                </ui:decorate>
             </h:panelGroup>
 
             <!-- Filtros Dinámicos JSF -->
@@ -297,8 +342,8 @@
                 </div>
             </div>
 
-            <!-- TABLA DINÁMICA DE DATOS -->
-            <div class="card shadow-sm border-0">
+            <!-- TABLA DINÁMICA DE DATOS: las acciones de fila la redibujan por ajax, sin recargar la página -->
+            <h:panelGroup id="panelTabla" layout="block" styleClass="card shadow-sm border-0">
                 <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
                     <h5 class="fw-bold mb-0 text-dark">
                         <i class="bi bi-table text-primary me-2"></i> Listado Oficial de Habitaciones
@@ -371,19 +416,28 @@
                                         <h:commandButton value="Disponible"
                                                          action="#{habitacionBean.cambiarEstado(hab, 'DISPONIBLE')}"
                                                          styleClass="btn btn-outline-success btn-sm"
-                                                         rendered="#{hab.estado ne 'DISPONIBLE'}"/>
+                                                         rendered="#{hab.estado ne 'DISPONIBLE'}">
+                                            <f:ajax execute="@this" render=":panelTabla :mensajes"/>
+                                        </h:commandButton>
                                         <h:commandButton value="Mantenimiento"
                                                          action="#{habitacionBean.cambiarEstado(hab, 'MANTENIMIENTO')}"
                                                          styleClass="btn btn-outline-warning btn-sm"
-                                                         rendered="#{hab.estado ne 'MANTENIMIENTO'}"/>
+                                                         rendered="#{hab.estado ne 'MANTENIMIENTO'}">
+                                            <f:ajax execute="@this" render=":panelTabla :mensajes"/>
+                                        </h:commandButton>
                                         <h:commandButton value="Editar"
                                                          action="#{habitacionBean.seleccionarParaEditar(hab)}"
                                                          styleClass="btn btn-outline-primary btn-sm"
-                                                         rendered="#{loginBean.esAdmin}"/>
+                                                         rendered="#{loginBean.esAdmin}"
+                                                         pt:data-modal-abrir="modalEditarHab">
+                                            <f:ajax execute="@this" render=":formEditarHab :tituloEditarHab :mensajes" resetValues="true"/>
+                                        </h:commandButton>
                                         <h:commandButton value="#{hab.activo ? 'Desactivar' : 'Activar'}"
                                                          action="#{habitacionBean.cambiarActivo(hab)}"
                                                          styleClass="btn #{hab.activo ? 'btn-outline-danger' : 'btn-outline-dark'} btn-sm"
-                                                         rendered="#{loginBean.esAdmin}"/>
+                                                         rendered="#{loginBean.esAdmin}">
+                                            <f:ajax execute="@this" render=":panelTabla :mensajes"/>
+                                        </h:commandButton>
                                     </div>
                                 </h:column>
 
@@ -403,7 +457,7 @@
                         </div>
                     </h:form>
                 </div>
-            </div>
+            </h:panelGroup>
         </div>
     </ui:define>
 </ui:composition>

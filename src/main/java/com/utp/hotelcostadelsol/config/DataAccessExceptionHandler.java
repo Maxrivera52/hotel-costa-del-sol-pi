@@ -56,7 +56,7 @@ public class DataAccessExceptionHandler extends ExceptionHandlerWrapper {
             if (fc.getCurrentPhaseId() != PhaseId.RENDER_RESPONSE) {
                 // La falla ocurrio al procesar una accion: la pagina aun no se dibuja, asi que el usuario
                 // permanece en ella y la plantilla abre la ventana modal.
-                ec.getRequestMap().put(ErrorSistema.ATRIBUTO_PETICION, Boolean.TRUE);
+                ErrorSistema.marcarPeticion(fc);
                 continue;
             }
             if (ec.isResponseCommitted()) {

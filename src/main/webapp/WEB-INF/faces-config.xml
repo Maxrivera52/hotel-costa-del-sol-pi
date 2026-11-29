@@ -8,6 +8,10 @@
         <exception-handler-factory>com.utp.hotelcostadelsol.config.ViewExpiredExceptionHandlerFactory</exception-handler-factory>
     </factory>
 
+    <lifecycle>
+        <phase-listener>com.utp.hotelcostadelsol.config.ReinicioEntradasAjaxListener</phase-listener>
+    </lifecycle>
+
     <navigation-rule>
         <from-view-id>/login.xhtml</from-view-id>
         <navigation-case>

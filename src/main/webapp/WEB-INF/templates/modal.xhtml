@@ -1,0 +1,35 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets">
+    <!--
+        Ventana modal reutilizable (Bootstrap 5). Se usa con ui:decorate:
+
+            <ui:decorate template="/WEB-INF/templates/modal.xhtml">
+                <ui:param name="modalId" value="modalEditarHab"/>          (obligatorio)
+                <ui:param name="modalTitulo" value="Editar habitación"/>   (o ui:define name="titulo" si es dinámico)
+                <ui:param name="modalIcono" value="bi-pencil-square"/>     (opcional)
+                <ui:param name="modalTamano" value="modal-xl"/>            (opcional, por defecto modal-lg)
+                <ui:define name="contenido">
+                    <h:form> <div class="modal-body">...</div> <div class="modal-footer">...</div> </h:form>
+                </ui:define>
+            </ui:decorate>
+
+        Apertura sin ir al servidor:  <button data-bs-toggle="modal" data-bs-target="#modalEditarHab">
+        Apertura tras una acción ajax: pt:data-modal-abrir="modalEditarHab" en el h:commandButton.
+        Cierre si la acción ajax no dejó errores: pt:data-modal-cerrar="modalEditarHab".
+        (ver resources/js/modal.js)
+    -->
+    <div class="modal fade app-modal" id="#{modalId}" tabindex="-1" aria-labelledby="#{modalId}Titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered #{empty modalTamano ? 'modal-lg' : modalTamano}">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="#{modalId}Titulo">
+                        <i class="bi #{empty modalIcono ? 'bi-pencil-square' : modalIcono} me-2"></i>
+                        <ui:insert name="titulo">#{modalTitulo}</ui:insert>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <ui:insert name="contenido"/>
+            </div>
+        </div>
+    </div>
+</ui:composition>

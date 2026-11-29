@@ -1,0 +1,21 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:ui="jakarta.faces.facelets">
+    <!--
+        Mensajes flotantes de la página (éxito, advertencia, error y validaciones de formulario).
+        Quedan fijos en la esquina superior derecha, por encima de las ventanas modales, de modo que
+        se ven sin importar la posición de desplazamiento. Las acciones ajax deben incluir
+        ":mensajes" en su atributo render; modal.js lee data-error para decidir si cierra el modal.
+    -->
+    <h:panelGroup id="mensajes" layout="block" styleClass="app-mensajes">
+        <ui:repeat value="#{facesContext.messageList}" var="msj">
+            <div class="alert #{msj.severity.ordinal ge 2 ? 'alert-danger' : (msj.severity.ordinal eq 1 ? 'alert-warning' : 'alert-success')} alert-dismissible fade show shadow mb-2"
+                 role="alert" data-error="#{msj.severity.ordinal ge 2}">
+                <i class="bi #{msj.severity.ordinal ge 2 ? 'bi-exclamation-octagon-fill' : (msj.severity.ordinal eq 1 ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill')} me-1"></i>
+                <strong>#{msj.summary}</strong>
+                <h:outputText value=" #{msj.detail}" rendered="#{not empty msj.detail and msj.detail ne msj.summary}"/>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
+        </ui:repeat>
+    </h:panelGroup>
+</ui:composition>
