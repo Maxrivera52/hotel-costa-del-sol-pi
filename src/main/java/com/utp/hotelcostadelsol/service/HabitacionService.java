@@ -116,6 +116,7 @@ public class HabitacionService {
         if (habitacionDAO.existsByNumero(numeroLimpio, null)) {
             throw new IllegalArgumentException("Ya existe una habitación registrada con el número " + numeroLimpio + ".");
         }
+        Preconditions.checkArgument(h.getPiso() >= 1, "El piso de la habitación debe ser al menos 1.");
         Preconditions.checkArgument(h.getPrecioPorNoche() != null && h.getPrecioPorNoche().compareTo(BigDecimal.ZERO) > 0,
                 "El precio por noche debe ser mayor a cero.");
 
@@ -135,6 +136,7 @@ public class HabitacionService {
         Preconditions.checkArgument(h.getIdHabitacion() > 0, "ID de habitación inválido.");
         String numeroLimpio = StringUtils.trimToEmpty(h.getNumero());
         Preconditions.checkArgument(StringUtils.isNotBlank(numeroLimpio), "El número de habitación es obligatorio.");
+        Preconditions.checkArgument(h.getPiso() >= 1, "El piso de la habitación debe ser al menos 1.");
         Preconditions.checkArgument(h.getPrecioPorNoche() != null && h.getPrecioPorNoche().compareTo(BigDecimal.ZERO) > 0,
                 "El precio por noche debe ser mayor a cero.");
 

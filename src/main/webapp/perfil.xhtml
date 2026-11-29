@@ -2,6 +2,7 @@
                 xmlns:h="jakarta.faces.html"
                 xmlns:f="jakarta.faces.core"
                 xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
 
     <ui:define name="title">Hotel Costa del Sol - Mi Perfil</ui:define>
@@ -35,13 +36,18 @@
                                 </div>
 
                                 <div class="col-12">
-                                    <label class="form-label fw-semibold text-secondary">Nombre Completo:</label>
-                                    <h:inputText value="#{perfilBean.nombreCompleto}" styleClass="form-control" required="true"/>
+                                    <label for="formPerfil:nombreCompleto" class="form-label fw-semibold text-secondary">Nombre Completo:</label>
+                                    <h:inputText id="nombreCompleto" value="#{perfilBean.nombreCompleto}" styleClass="form-control"
+                                                 maxlength="150" pt:type="text" pt:minlength="2" pt:autocomplete="name"
+                                                 pt:pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü'.\s-]{2,150}" pt:data-validar="nombre"
+                                                 required="true" requiredMessage="El nombre completo es obligatorio."/>
+                                    <h:message for="nombreCompleto" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-4">
-                                    <label class="form-label fw-semibold text-secondary">Tipo Documento:</label>
-                                    <h:selectOneMenu value="#{perfilBean.documentoTipo}" styleClass="form-select">
+                                    <label for="formPerfil:docTipo" class="form-label fw-semibold text-secondary">Tipo Documento:</label>
+                                    <h:selectOneMenu id="docTipo" value="#{perfilBean.documentoTipo}" styleClass="form-select"
+                                                     pt:data-doc-tipo="perfilDoc">
                                         <f:selectItem itemValue="DNI" itemLabel="DNI"/>
                                         <f:selectItem itemValue="CE" itemLabel="Carné Extranjería"/>
                                         <f:selectItem itemValue="PASAPORTE" itemLabel="Pasaporte"/>
@@ -49,18 +55,32 @@
                                 </div>
 
                                 <div class="col-md-8">
-                                    <label class="form-label fw-semibold text-secondary">N° Documento:</label>
-                                    <h:inputText value="#{perfilBean.documentoNumero}" styleClass="form-control" required="true"/>
+                                    <label for="formPerfil:docNum" class="form-label fw-semibold text-secondary">N° Documento:</label>
+                                    <h:inputText id="docNum" value="#{perfilBean.documentoNumero}" styleClass="form-control"
+                                                 maxlength="25" pt:type="text" pt:inputmode="numeric" pt:pattern="[0-9]{8}"
+                                                 pt:data-validar="documento" pt:data-doc-grupo="perfilDoc"
+                                                 required="true" requiredMessage="El número de documento es obligatorio."/>
+                                    <h:message for="docNum" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-7">
-                                    <label class="form-label fw-semibold text-secondary">Correo Electrónico:</label>
-                                    <h:inputText value="#{perfilBean.email}" styleClass="form-control" required="true"/>
+                                    <label for="formPerfil:email" class="form-label fw-semibold text-secondary">Correo Electrónico:</label>
+                                    <h:inputText id="email" value="#{perfilBean.email}" styleClass="form-control"
+                                                 maxlength="100" pt:type="email" pt:inputmode="email" pt:autocomplete="email"
+                                                 pt:pattern="[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+                                                 pt:placeholder="ejemplo@correo.com" pt:data-validar="email"
+                                                 required="true" requiredMessage="El correo electrónico es obligatorio."/>
+                                    <h:message for="email" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-5">
-                                    <label class="form-label fw-semibold text-secondary">Teléfono:</label>
-                                    <h:inputText value="#{perfilBean.telefono}" styleClass="form-control" required="true"/>
+                                    <label for="formPerfil:telefono" class="form-label fw-semibold text-secondary">Teléfono:</label>
+                                    <h:inputText id="telefono" value="#{perfilBean.telefono}" styleClass="form-control"
+                                                 maxlength="25" pt:type="tel" pt:inputmode="tel" pt:autocomplete="tel"
+                                                 pt:pattern="[+]?[0-9()\s-]{7,20}" pt:placeholder="987654321"
+                                                 pt:data-validar="telefono"
+                                                 required="true" requiredMessage="El teléfono es obligatorio."/>
+                                    <h:message for="telefono" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-12"><hr class="my-2"/></div>
@@ -70,18 +90,26 @@
                                 </div>
 
                                 <div class="col-md-4">
-                                    <label class="form-label fw-semibold text-secondary">Contraseña Actual:</label>
-                                    <h:inputSecret value="#{perfilBean.passwordActual}" styleClass="form-control"/>
+                                    <label for="formPerfil:passwordActual" class="form-label fw-semibold text-secondary">Contraseña Actual:</label>
+                                    <h:inputSecret id="passwordActual" value="#{perfilBean.passwordActual}" styleClass="form-control"
+                                                   maxlength="100" pt:autocomplete="current-password"/>
+                                    <h:message for="passwordActual" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-4">
-                                    <label class="form-label fw-semibold text-secondary">Nueva Contraseña:</label>
-                                    <h:inputSecret value="#{perfilBean.nuevaPassword}" styleClass="form-control"/>
+                                    <label for="formPerfil:nuevaPassword" class="form-label fw-semibold text-secondary">Nueva Contraseña:</label>
+                                    <h:inputSecret id="nuevaPassword" value="#{perfilBean.nuevaPassword}" styleClass="form-control"
+                                                   maxlength="100" pt:minlength="6" pt:autocomplete="new-password"
+                                                   pt:data-validar="password-opcional" pt:data-pass-grupo="perfilPass"/>
+                                    <h:message for="nuevaPassword" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-4">
-                                    <label class="form-label fw-semibold text-secondary">Confirmar Nueva:</label>
-                                    <h:inputSecret value="#{perfilBean.confirmarNuevaPassword}" styleClass="form-control"/>
+                                    <label for="formPerfil:confirmarNuevaPassword" class="form-label fw-semibold text-secondary">Confirmar Nueva:</label>
+                                    <h:inputSecret id="confirmarNuevaPassword" value="#{perfilBean.confirmarNuevaPassword}" styleClass="form-control"
+                                                   maxlength="100" pt:minlength="6" pt:autocomplete="new-password"
+                                                   pt:data-validar="password-confirm" pt:data-pass-grupo="perfilPass"/>
+                                    <h:message for="confirmarNuevaPassword" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-12 mt-3 d-flex justify-content-end gap-2">

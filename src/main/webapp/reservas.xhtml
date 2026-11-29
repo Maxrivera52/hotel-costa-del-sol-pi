@@ -62,22 +62,29 @@
                                 </div>
                                 <div class="col-md-3">
                                     <h:outputLabel for="checkin" value="Check-in" styleClass="form-label"/>
-                                    <h:inputText id="checkin" value="#{reservaBean.editCheckinStr}" styleClass="form-control" pt:type="date"
+                                    <h:inputText id="checkin" value="#{reservaBean.editCheckinStr}" styleClass="form-control"
+                                                 pt:type="date" pt:data-fecha-inicio="editReservaFechas"
                                                  required="true" requiredMessage="Indique la fecha de check-in."/>
                                 </div>
                                 <div class="col-md-3">
                                     <h:outputLabel for="checkout" value="Check-out" styleClass="form-label"/>
-                                    <h:inputText id="checkout" value="#{reservaBean.editCheckoutStr}" styleClass="form-control" pt:type="date"
+                                    <h:inputText id="checkout" value="#{reservaBean.editCheckoutStr}" styleClass="form-control"
+                                                 pt:type="date" pt:data-fecha-fin="editReservaFechas" pt:data-fecha-estricta="true"
                                                  required="true" requiredMessage="Indique la fecha de check-out."/>
                                 </div>
                                 <div class="col-md-3">
                                     <h:outputLabel for="huespedes" value="Huéspedes" styleClass="form-label"/>
                                     <h:inputText id="huespedes" value="#{reservaBean.reservaEnEdicion.numeroHuespedes}" styleClass="form-control"
+                                                 pt:type="number" pt:min="1" pt:max="50" pt:step="1" pt:inputmode="numeric"
+                                                 pt:data-validar="entero"
+                                                 required="true" requiredMessage="Indique la cantidad de huéspedes."
                                                  converterMessage="La cantidad de huéspedes debe ser un número entero."/>
                                 </div>
                                 <h:panelGroup rendered="#{loginBean.esPersonalOperativo}" layout="block" styleClass="col-md-3">
                                     <h:outputLabel for="extras" value="Extras (S/)" styleClass="form-label"/>
                                     <h:inputText id="extras" value="#{reservaBean.reservaEnEdicion.precioServiciosExtra}" styleClass="form-control"
+                                                 pt:type="number" pt:min="0" pt:max="99999999.99" pt:step="0.01" pt:inputmode="decimal"
+                                                 pt:data-validar="decimal-cero"
                                                  converterMessage="El cargo por extras debe ser un monto válido."/>
                                 </h:panelGroup>
                                 <h:panelGroup rendered="#{loginBean.esCliente}" layout="block" styleClass="col-md-3">
@@ -93,7 +100,8 @@
                                 </div>
                                 <div class="col-12">
                                     <h:outputLabel for="comentarios" value="Comentarios" styleClass="form-label"/>
-                                    <h:inputText id="comentarios" value="#{reservaBean.reservaEnEdicion.comentarios}" styleClass="form-control"/>
+                                    <h:inputText id="comentarios" value="#{reservaBean.reservaEnEdicion.comentarios}" styleClass="form-control"
+                                                 maxlength="255"/>
                                 </div>
                             </h:panelGroup>
                         </div>
@@ -102,7 +110,8 @@
                             <!-- El formulario no se redibuja al guardar: si hay un error conserva lo escrito
                                  y si todo sale bien el modal se cierra sin vaciarse a la vista -->
                             <h:commandButton value="Guardar cambios" action="#{reservaBean.guardarModificacion}"
-                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalEditarReserva">
+                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalEditarReserva"
+                                             pt:data-validar-form="true">
                                 <f:ajax execute="@form" render=":panelTablaReservas :mensajes"/>
                             </h:commandButton>
                         </div>
@@ -194,17 +203,22 @@
                         <div class="row g-3 align-items-end">
                             <div class="col-md-3">
                                 <label class="form-label fw-semibold">Fecha Check-in:</label>
-                                <h:inputText value="#{reservaBean.busquedaCheckinStr}" styleClass="form-control" pt:type="date"
+                                <h:inputText id="busqCheckin" value="#{reservaBean.busquedaCheckinStr}" styleClass="form-control"
+                                             pt:type="date" pt:data-fecha-inicio="busqDispFechas"
                                              required="true" requiredMessage="Indique la fecha de check-in de la búsqueda."/>
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label fw-semibold">Fecha Check-out:</label>
-                                <h:inputText value="#{reservaBean.busquedaCheckoutStr}" styleClass="form-control" pt:type="date"
+                                <h:inputText id="busqCheckout" value="#{reservaBean.busquedaCheckoutStr}" styleClass="form-control"
+                                             pt:type="date" pt:data-fecha-fin="busqDispFechas" pt:data-fecha-estricta="true"
                                              required="true" requiredMessage="Indique la fecha de check-out de la búsqueda."/>
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label fw-semibold">Cantidad de Huéspedes:</label>
-                                <h:inputText value="#{reservaBean.busquedaHuespedes}" styleClass="form-control"
+                                <h:inputText id="busqHuespedes" value="#{reservaBean.busquedaHuespedes}" styleClass="form-control"
+                                             pt:type="number" pt:min="1" pt:max="50" pt:step="1" pt:inputmode="numeric"
+                                             pt:data-validar="entero"
+                                             required="true" requiredMessage="Indique la cantidad de huéspedes."
                                              converterMessage="La cantidad de huéspedes debe ser un número entero."/>
                             </div>
                             <div class="col-md-3">
@@ -317,25 +331,32 @@
 
                             <div class="col-md-3">
                                 <label class="form-label fw-semibold">Fecha Check-in:</label>
-                                <h:inputText value="#{reservaBean.fechaCheckinStr}" styleClass="form-control" pt:type="date"
+                                <h:inputText id="resCheckin" value="#{reservaBean.fechaCheckinStr}" styleClass="form-control"
+                                             pt:type="date" pt:data-fecha-inicio="nuevaReservaFechas"
                                              required="true" requiredMessage="Indique la fecha de check-in de la reserva."/>
                             </div>
 
                             <div class="col-md-3">
                                 <label class="form-label fw-semibold">Fecha Check-out:</label>
-                                <h:inputText value="#{reservaBean.fechaCheckoutStr}" styleClass="form-control" pt:type="date"
+                                <h:inputText id="resCheckout" value="#{reservaBean.fechaCheckoutStr}" styleClass="form-control"
+                                             pt:type="date" pt:data-fecha-fin="nuevaReservaFechas" pt:data-fecha-estricta="true"
                                              required="true" requiredMessage="Indique la fecha de check-out de la reserva."/>
                             </div>
 
                             <div class="col-md-2">
                                 <label class="form-label fw-semibold">N° Huéspedes:</label>
-                                <h:inputText value="#{reservaBean.nuevaReserva.numeroHuespedes}" styleClass="form-control"
+                                <h:inputText id="resHuespedes" value="#{reservaBean.nuevaReserva.numeroHuespedes}" styleClass="form-control"
+                                             pt:type="number" pt:min="1" pt:max="50" pt:step="1" pt:inputmode="numeric"
+                                             pt:data-validar="entero"
+                                             required="true" requiredMessage="Indique la cantidad de huéspedes."
                                              converterMessage="La cantidad de huéspedes debe ser un número entero."/>
                             </div>
 
                             <div class="col-md-2">
                                 <label class="form-label fw-semibold">Extras Manual (S/):</label>
-                                <h:inputText value="#{reservaBean.nuevaReserva.precioServiciosExtra}" styleClass="form-control"
+                                <h:inputText id="resExtras" value="#{reservaBean.nuevaReserva.precioServiciosExtra}" styleClass="form-control"
+                                             pt:type="number" pt:min="0" pt:max="99999999.99" pt:step="0.01" pt:inputmode="decimal"
+                                             pt:data-validar="decimal-cero"
                                              converterMessage="El cargo por extras debe ser un monto válido."/>
                             </div>
 
@@ -376,7 +397,7 @@
 
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Comentarios / Requerimientos Especiales:</label>
-                                <h:inputText value="#{reservaBean.nuevaReserva.comentarios}" styleClass="form-control"/>
+                                <h:inputText value="#{reservaBean.nuevaReserva.comentarios}" styleClass="form-control" maxlength="255"/>
                             </div>
 
                             <div class="col-md-2 d-flex align-items-end">
@@ -421,12 +442,15 @@
                     <h:form id="formFiltroReserva" styleClass="d-flex flex-wrap align-items-center gap-2">
                         <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
                             <h:inputText value="#{reservaBean.filtroTexto}" styleClass="form-control form-control-sm" style="width:170px;"
+                                         maxlength="100" pt:type="search"
                                          pt:placeholder="Código o huésped" title="Buscar por código de reserva o nombre del huésped"/>
                         </h:panelGroup>
                         <h:inputText value="#{reservaBean.filtroFechaDesdeStr}" styleClass="form-control form-control-sm" style="width:150px;"
-                                     pt:type="date" title="Estancias desde esta fecha" pt:aria-label="Desde"/>
+                                     pt:type="date" pt:data-fecha-inicio="filtroReservaFechas"
+                                     title="Estancias desde esta fecha" pt:aria-label="Desde"/>
                         <h:inputText value="#{reservaBean.filtroFechaHastaStr}" styleClass="form-control form-control-sm" style="width:150px;"
-                                     pt:type="date" title="Estancias hasta esta fecha" pt:aria-label="Hasta"/>
+                                     pt:type="date" pt:data-fecha-fin="filtroReservaFechas" pt:data-fecha-estricta="false"
+                                     title="Estancias hasta esta fecha" pt:aria-label="Hasta"/>
                         <h:selectOneMenu value="#{reservaBean.filtroEstado}" styleClass="form-select form-select-sm" style="width:auto;">
                             <f:selectItem itemValue="" itemLabel="-- Todos los Estados --"/>
                             <f:selectItem itemValue="PENDIENTE" itemLabel="Pendientes"/>
@@ -436,7 +460,8 @@
                             <f:selectItem itemValue="CANCELADA" itemLabel="Canceladas"/>
                         </h:selectOneMenu>
                         <h:commandButton value="Filtrar" action="#{reservaBean.filtrar}" styleClass="btn btn-cds-navy btn-sm"/>
-                        <h:commandButton value="Todos" action="#{reservaBean.limpiarFiltros}" styleClass="btn btn-outline-secondary btn-sm"/>
+                        <h:commandButton value="Todos" action="#{reservaBean.limpiarFiltros}"
+                                         pt:formnovalidate="formnovalidate" styleClass="btn btn-outline-secondary btn-sm"/>
                     </h:form>
                 </div>
 

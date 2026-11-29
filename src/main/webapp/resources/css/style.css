@@ -475,8 +475,27 @@ body {
 }
 
 /* --------------------------------------------------------------------------
-   4. FOOTER
+   4. FOOTER Y FEEDBACK DE VALIDACIÓN EN TIEMPO REAL
    -------------------------------------------------------------------------- */
+.app-val-feedback {
+    display: block;
+    font-size: 0.8rem;
+    color: #dc3545;
+    margin-top: 0.25rem;
+}
+
+input.is-invalid,
+select.is-invalid,
+textarea.is-invalid {
+    border-color: #dc3545 !important;
+}
+
+input.is-valid,
+select.is-valid,
+textarea.is-valid {
+    border-color: #198754 !important;
+}
+
 .footer-utp {
     background-color: var(--cds-navy);
     color: #94a3b8;

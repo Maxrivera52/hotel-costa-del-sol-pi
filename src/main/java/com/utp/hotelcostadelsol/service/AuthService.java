@@ -134,9 +134,10 @@ public class AuthService {
         String cleanUser = StringUtils.trimToEmpty(username);
 
         Preconditions.checkArgument(StringUtils.isNotBlank(cleanNombre), "El nombre completo es obligatorio.");
-        Preconditions.checkArgument(StringUtils.isNotBlank(cleanDocNum), "El numero de documento es obligatorio.");
+        ValidadorCampos.validarDocumento(cleanDocTipo, cleanDocNum);
         Preconditions.checkArgument(esCorreoValido(cleanEmail), "Ingrese un correo electronico valido.");
-        Preconditions.checkArgument(StringUtils.isNotBlank(cleanTelefono), "El telefono es obligatorio.");
+        Preconditions.checkArgument(ValidadorCampos.esTelefonoValido(cleanTelefono),
+                "Ingrese un número telefónico válido (7 a 15 dígitos).");
         validarNombreUsuario(cleanUser);
         Preconditions.checkArgument(StringUtils.isNotBlank(password) && password.length() >= 6,
                 "La contrasena debe tener al menos 6 caracteres.");
@@ -201,9 +202,10 @@ public class AuthService {
         String cleanTelefono = StringUtils.trimToEmpty(telefono);
 
         Preconditions.checkArgument(StringUtils.isNotBlank(cleanNombre), "El nombre completo es obligatorio.");
-        Preconditions.checkArgument(StringUtils.isNotBlank(cleanDocNum), "El numero de documento es obligatorio.");
+        ValidadorCampos.validarDocumento(cleanDocTipo, cleanDocNum);
         Preconditions.checkArgument(esCorreoValido(cleanEmail), "Ingrese un correo electronico valido.");
-        Preconditions.checkArgument(StringUtils.isNotBlank(cleanTelefono), "El telefono es obligatorio.");
+        Preconditions.checkArgument(ValidadorCampos.esTelefonoValido(cleanTelefono),
+                "Ingrese un número telefónico válido (7 a 15 dígitos).");
 
         if (usuarioDAO.existsByEmail(cleanEmail, idUsuario)) {
             throw new IllegalArgumentException("El correo electronico ya esta asignado a otra cuenta.");
@@ -253,8 +255,7 @@ public class AuthService {
     }
 
     private boolean esCorreoValido(String email) {
-        return StringUtils.isNotBlank(email) && email.contains("@") && email.contains(".")
-                && email.indexOf('@') > 0 && email.lastIndexOf('.') > email.indexOf('@') + 1;
+        return ValidadorCampos.esCorreoValido(email);
     }
 
     private void registrarAuditoria(Integer idUsuario, String username, String accion, String descripcion) {

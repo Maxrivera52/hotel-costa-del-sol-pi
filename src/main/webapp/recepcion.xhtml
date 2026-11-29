@@ -76,6 +76,8 @@
                                 <div class="col-md-4">
                                     <h:outputLabel for="monto" value="Monto (S/)" styleClass="form-label"/>
                                     <h:inputText id="monto" value="#{recepcionBean.montoPago}" styleClass="form-control"
+                                                 pt:type="number" pt:min="0.01" pt:max="99999999.99" pt:step="0.01" pt:inputmode="decimal"
+                                                 pt:data-validar="decimal" pt:placeholder="Vacío = saldo total"
                                                  converterMessage="El monto del pago debe ser un número válido."/>
                                 </div>
                                 <div class="col-md-4">
@@ -89,11 +91,14 @@
                                 </div>
                                 <div class="col-md-4">
                                     <h:outputLabel for="operacion" value="N° operación / voucher" styleClass="form-label"/>
-                                    <h:inputText id="operacion" value="#{recepcionBean.numeroOperacion}" styleClass="form-control"/>
+                                    <h:inputText id="operacion" value="#{recepcionBean.numeroOperacion}" styleClass="form-control"
+                                                 maxlength="50" pt:type="text" pt:pattern="[A-Za-z0-9_/-]{3,50}"
+                                                 pt:data-validar="operacion" pt:placeholder="Ej. OP-908123"/>
                                 </div>
                                 <div class="col-12">
                                     <h:outputLabel for="comprobante" value="Comprobante a emitir" styleClass="form-label"/>
-                                    <h:selectOneMenu id="comprobante" value="#{recepcionBean.tipoComprobante}" styleClass="form-select">
+                                    <h:selectOneMenu id="comprobante" value="#{recepcionBean.tipoComprobante}" styleClass="form-select"
+                                                     pt:data-comprobante-selector="formPagoFactura">
                                         <f:selectItem itemValue="BOLETA" itemLabel="Boleta de Venta (a nombre del cliente)"/>
                                         <f:selectItem itemValue="FACTURA" itemLabel="Factura (requiere RUC y razón social)"/>
                                     </h:selectOneMenu>
@@ -104,11 +109,15 @@
                                         <div class="row g-2">
                                             <div class="col-md-4">
                                                 <h:outputLabel for="ruc" value="RUC" styleClass="form-label"/>
-                                                <h:inputText id="ruc" value="#{recepcionBean.facturaRuc}" maxlength="11" styleClass="form-control form-control-sm"/>
+                                                <h:inputText id="ruc" value="#{recepcionBean.facturaRuc}" maxlength="11" styleClass="form-control form-control-sm"
+                                                             pt:type="text" pt:inputmode="numeric" pt:pattern="[0-9]{11}"
+                                                             pt:data-validar="ruc" pt:data-factura-campo="formPagoFactura"
+                                                             pt:placeholder="11 dígitos"/>
                                             </div>
                                             <div class="col-md-8">
                                                 <h:outputLabel for="razonSocial" value="Razón social" styleClass="form-label"/>
-                                                <h:inputText id="razonSocial" value="#{recepcionBean.facturaRazonSocial}" maxlength="150" styleClass="form-control form-control-sm"/>
+                                                <h:inputText id="razonSocial" value="#{recepcionBean.facturaRazonSocial}" maxlength="150" styleClass="form-control form-control-sm"
+                                                             pt:data-factura-campo="formPagoFactura"/>
                                             </div>
                                             <div class="col-12">
                                                 <h:outputLabel for="direccion" value="Dirección fiscal (opcional)" styleClass="form-label"/>
@@ -126,6 +135,7 @@
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <h:commandButton value="Verificar y confirmar pago" action="#{recepcionBean.procesarPago}"
                                              styleClass="btn btn-success fw-bold px-4" pt:data-modal-cerrar="modalPago"
+                                             pt:data-validar-form="true"
                                              disabled="#{empty recepcionBean.reservasPendientesPago}">
                                 <f:ajax execute="@form" render=":formPago :formCheckin :formCheckout :panelAcciones :panelRegistros :mensajes"/>
                             </h:commandButton>
@@ -169,7 +179,10 @@
                                 </div>
                                 <div class="col-md-7">
                                     <h:outputLabel for="llave" value="Tarjeta / llave RFID asignada" styleClass="form-label"/>
-                                    <h:inputText id="llave" value="#{recepcionBean.llaveAsignada}" styleClass="form-control"/>
+                                    <h:inputText id="llave" value="#{recepcionBean.llaveAsignada}" styleClass="form-control"
+                                                 maxlength="30" pt:type="text" pt:pattern="[A-Za-z0-9_-]{3,30}"
+                                                 pt:data-validar="llave"
+                                                 required="true" requiredMessage="Debe indicar la tarjeta o llave RFID asignada."/>
                                 </div>
 
                                 <!-- Registro opcional de acompañantes (RI04): agregar y quitar solo redibujan este bloque,
@@ -180,11 +193,14 @@
                                         <div class="row g-2 align-items-end">
                                             <div class="col-md-5">
                                                 <h:outputLabel for="acNombre" value="Nombre completo" styleClass="form-label"/>
-                                                <h:inputText id="acNombre" value="#{recepcionBean.acompananteNombre}" styleClass="form-control form-control-sm"/>
+                                                <h:inputText id="acNombre" value="#{recepcionBean.acompananteNombre}" styleClass="form-control form-control-sm"
+                                                             maxlength="150" pt:type="text" pt:pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü'.\s-]{2,150}"
+                                                             pt:data-validar="nombre"/>
                                             </div>
                                             <div class="col-md-2">
                                                 <h:outputLabel for="acDocTipo" value="Tipo doc." styleClass="form-label"/>
-                                                <h:selectOneMenu id="acDocTipo" value="#{recepcionBean.acompananteDocTipo}" styleClass="form-select form-select-sm">
+                                                <h:selectOneMenu id="acDocTipo" value="#{recepcionBean.acompananteDocTipo}" styleClass="form-select form-select-sm"
+                                                                 pt:data-doc-tipo="acompDoc">
                                                     <f:selectItem itemValue="DNI" itemLabel="DNI"/>
                                                     <f:selectItem itemValue="CE" itemLabel="CE"/>
                                                     <f:selectItem itemValue="PASAPORTE" itemLabel="PAS"/>
@@ -192,7 +208,9 @@
                                             </div>
                                             <div class="col-md-3">
                                                 <h:outputLabel for="acDocNumero" value="N° documento" styleClass="form-label"/>
-                                                <h:inputText id="acDocNumero" value="#{recepcionBean.acompananteDocNumero}" styleClass="form-control form-control-sm"/>
+                                                <h:inputText id="acDocNumero" value="#{recepcionBean.acompananteDocNumero}" styleClass="form-control form-control-sm"
+                                                             maxlength="25" pt:type="text" pt:inputmode="numeric" pt:pattern="[0-9]{8}"
+                                                             pt:data-validar="documento" pt:data-doc-grupo="acompDoc"/>
                                             </div>
                                             <div class="col-md-2">
                                                 <h:commandButton value="Agregar" action="#{recepcionBean.agregarAcompanante}"
@@ -225,6 +243,7 @@
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <h:commandButton value="Ejecutar check-in y entregar llave" action="#{recepcionBean.procesarCheckin}"
                                              styleClass="btn btn-cds-navy fw-bold px-4" pt:data-modal-cerrar="modalCheckin"
+                                             pt:data-validar-form="true"
                                              disabled="#{empty recepcionBean.reservasParaCheckin or empty recepcionBean.habitacionesDisponibles}">
                                 <f:ajax execute="@form" render=":formPago :formCheckin :formCheckout :panelAcciones :panelRegistros :mensajes"/>
                             </h:commandButton>
@@ -257,11 +276,14 @@
                                 <div class="col-md-4">
                                     <h:outputLabel for="consumos" value="Consumos adicionales / minibar (S/)" styleClass="form-label"/>
                                     <h:inputText id="consumos" value="#{recepcionBean.consumosAdicionales}" styleClass="form-control"
+                                                 pt:type="number" pt:min="0" pt:max="99999999.99" pt:step="0.01" pt:inputmode="decimal"
+                                                 pt:data-validar="decimal-cero"
                                                  converterMessage="Los consumos adicionales deben ser un monto válido."/>
                                 </div>
                                 <div class="col-md-8">
                                     <h:outputLabel for="observaciones" value="Observaciones de inspección" styleClass="form-label"/>
-                                    <h:inputText id="observaciones" value="#{recepcionBean.observacionesCheckout}" styleClass="form-control"/>
+                                    <h:inputText id="observaciones" value="#{recepcionBean.observacionesCheckout}" styleClass="form-control"
+                                                 maxlength="255"/>
                                 </div>
                             </div>
                         </div>
@@ -269,6 +291,7 @@
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <h:commandButton value="Finalizar check-out y liberar habitación" action="#{recepcionBean.procesarCheckout}"
                                              styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalCheckout"
+                                             pt:data-validar-form="true"
                                              disabled="#{empty recepcionBean.reservasEnCheckin}">
                                 <f:ajax execute="@form" render=":formPago :formCheckin :formCheckout :panelAcciones :panelRegistros :mensajes"/>
                             </h:commandButton>

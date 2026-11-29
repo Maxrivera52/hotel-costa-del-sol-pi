@@ -29,12 +29,14 @@
                     <h:form id="formPeriodo" styleClass="row g-3 align-items-end">
                         <div class="col-md-3">
                             <label class="form-label fw-semibold">Fecha Inicio:</label>
-                            <h:inputText value="#{reporteBean.fechaInicioStr}" styleClass="form-control" pt:type="date" required="true"
+                            <h:inputText id="fechaInicio" value="#{reporteBean.fechaInicioStr}" styleClass="form-control"
+                                         pt:type="date" pt:data-fecha-inicio="reporteFechas" required="true"
                                          requiredMessage="Indique la fecha de inicio del período."/>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label fw-semibold">Fecha Fin:</label>
-                            <h:inputText value="#{reporteBean.fechaFinStr}" styleClass="form-control" pt:type="date" required="true"
+                            <h:inputText id="fechaFin" value="#{reporteBean.fechaFinStr}" styleClass="form-control"
+                                         pt:type="date" pt:data-fecha-fin="reporteFechas" pt:data-fecha-estricta="false" required="true"
                                          requiredMessage="Indique la fecha de fin del período."/>
                         </div>
                         <div class="col-md-2">

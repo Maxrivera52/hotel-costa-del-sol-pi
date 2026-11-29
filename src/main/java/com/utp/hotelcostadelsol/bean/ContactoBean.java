@@ -8,6 +8,7 @@ import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.CatalogoComercialService;
 import com.utp.hotelcostadelsol.service.ContactoService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
+import com.utp.hotelcostadelsol.service.ValidadorCampos;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.FacesContext;
@@ -94,8 +95,10 @@ public class ContactoBean implements Serializable {
 
     public void enviarConsulta() {
         try {
-            nuevaConsulta.setFechaCheckin(parseOptionalDate(fechaCheckinStr));
-            nuevaConsulta.setFechaCheckout(parseOptionalDate(fechaCheckoutStr));
+            nuevaConsulta.setFechaCheckin(
+                    ValidadorCampos.parsearFechaIsoOpcional(fechaCheckinStr, "fecha de check-in"));
+            nuevaConsulta.setFechaCheckout(
+                    ValidadorCampos.parsearFechaIsoOpcional(fechaCheckoutStr, "fecha de check-out"));
 
             ConsultaContactoDTO guardada = contactoService.registrarConsulta(nuevaConsulta);
             agregarMensaje(FacesMessage.SEVERITY_INFO, "Consulta Registrada",
@@ -128,13 +131,6 @@ public class ContactoBean implements Serializable {
                     "La consulta #" + consulta.getIdConsulta() + " fue marcada como ATENDIDA.");
             cargarConsultas();
         }
-    }
-
-    private LocalDate parseOptionalDate(String raw) {
-        if (StringUtils.isBlank(raw)) {
-            return null;
-        }
-        return LocalDate.parse(raw.trim());
     }
 
     private UsuarioDTO obtenerUsuarioSesion() {

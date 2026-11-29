@@ -38,11 +38,14 @@
                                 <div class="col-md-6">
                                     <h:outputLabel for="nombre" value="Nombre completo" styleClass="form-label"/>
                                     <h:inputText id="nombre" value="#{usuarioBean.nuevoNombre}" styleClass="form-control"
+                                                 maxlength="150" pt:type="text" pt:minlength="2" pt:autocomplete="name"
+                                                 pt:pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü'.\s-]{2,150}" pt:data-validar="nombre"
                                                  required="true" requiredMessage="El nombre completo es obligatorio."/>
                                 </div>
                                 <div class="col-md-2">
                                     <h:outputLabel for="docTipo" value="Tipo doc." styleClass="form-label"/>
-                                    <h:selectOneMenu id="docTipo" value="#{usuarioBean.nuevoDocTipo}" styleClass="form-select">
+                                    <h:selectOneMenu id="docTipo" value="#{usuarioBean.nuevoDocTipo}" styleClass="form-select"
+                                                     pt:data-doc-tipo="nuevoUsuarioDoc">
                                         <f:selectItem itemValue="DNI" itemLabel="DNI"/>
                                         <f:selectItem itemValue="CE" itemLabel="CE"/>
                                         <f:selectItem itemValue="PASAPORTE" itemLabel="Pasaporte"/>
@@ -51,16 +54,24 @@
                                 <div class="col-md-4">
                                     <h:outputLabel for="docNum" value="N° documento" styleClass="form-label"/>
                                     <h:inputText id="docNum" value="#{usuarioBean.nuevoDocNum}" styleClass="form-control"
+                                                 maxlength="25" pt:type="text" pt:inputmode="numeric" pt:pattern="[0-9]{8}"
+                                                 pt:data-validar="documento" pt:data-doc-grupo="nuevoUsuarioDoc"
                                                  required="true" requiredMessage="El número de documento es obligatorio."/>
                                 </div>
                                 <div class="col-md-6">
                                     <h:outputLabel for="email" value="Correo electrónico" styleClass="form-label"/>
                                     <h:inputText id="email" value="#{usuarioBean.nuevoEmail}" styleClass="form-control"
+                                                 maxlength="100" pt:type="email" pt:inputmode="email"
+                                                 pt:pattern="[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+                                                 pt:placeholder="ejemplo@correo.com" pt:data-validar="email"
                                                  required="true" requiredMessage="El correo electrónico es obligatorio."/>
                                 </div>
                                 <div class="col-md-3">
                                     <h:outputLabel for="telefono" value="Teléfono" styleClass="form-label"/>
                                     <h:inputText id="telefono" value="#{usuarioBean.nuevoTelefono}" styleClass="form-control"
+                                                 maxlength="25" pt:type="tel" pt:inputmode="tel"
+                                                 pt:pattern="[+]?[0-9()\s-]{7,20}" pt:placeholder="987654321"
+                                                 pt:data-validar="telefono"
                                                  required="true" requiredMessage="El teléfono es obligatorio."/>
                                 </div>
                                 <div class="col-md-3">
@@ -73,13 +84,17 @@
                                 </div>
                                 <div class="col-md-6">
                                     <h:outputLabel for="username" value="Usuario" styleClass="form-label"/>
-                                    <h:inputText id="username" value="#{usuarioBean.nuevoUsername}" styleClass="form-control" pt:autocomplete="off"
+                                    <h:inputText id="username" value="#{usuarioBean.nuevoUsername}" styleClass="form-control"
+                                                 maxlength="50" pt:type="text" pt:minlength="3" pt:autocomplete="off"
+                                                 pt:pattern="[A-Za-z0-9._-]{3,50}" pt:data-validar="username"
                                                  required="true" requiredMessage="El nombre de usuario es obligatorio."/>
                                 </div>
                                 <div class="col-md-6">
                                     <h:outputLabel for="password" value="Contraseña inicial" styleClass="form-label"/>
                                     <!-- new-password evita que el navegador rellene aquí la contraseña del administrador -->
-                                    <h:inputSecret id="password" value="#{usuarioBean.nuevoPassword}" styleClass="form-control" pt:autocomplete="new-password"
+                                    <h:inputSecret id="password" value="#{usuarioBean.nuevoPassword}" styleClass="form-control"
+                                                   maxlength="100" pt:minlength="6" pt:autocomplete="new-password"
+                                                   pt:data-validar="password"
                                                    required="true" requiredMessage="La contraseña inicial es obligatoria."/>
                                 </div>
                             </div>
@@ -87,7 +102,8 @@
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <h:commandButton value="Guardar usuario" action="#{usuarioBean.crearUsuario}"
-                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalNuevoUsuario">
+                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalNuevoUsuario"
+                                             pt:data-validar-form="true">
                                 <f:ajax execute="@form" render="@form :panelTablaUsuarios :mensajes"/>
                             </h:commandButton>
                         </div>
@@ -108,11 +124,14 @@
                                 <div class="col-md-6">
                                     <h:outputLabel for="nombre" value="Nombre completo" styleClass="form-label"/>
                                     <h:inputText id="nombre" value="#{usuarioBean.usuarioEnEdicion.nombreCompleto}" styleClass="form-control"
+                                                 maxlength="150" pt:type="text" pt:minlength="2"
+                                                 pt:pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü'.\s-]{2,150}" pt:data-validar="nombre"
                                                  required="true" requiredMessage="El nombre completo es obligatorio."/>
                                 </div>
                                 <div class="col-md-2">
                                     <h:outputLabel for="docTipo" value="Tipo doc." styleClass="form-label"/>
-                                    <h:selectOneMenu id="docTipo" value="#{usuarioBean.usuarioEnEdicion.documentoTipo}" styleClass="form-select">
+                                    <h:selectOneMenu id="docTipo" value="#{usuarioBean.usuarioEnEdicion.documentoTipo}" styleClass="form-select"
+                                                     pt:data-doc-tipo="editUsuarioDoc">
                                         <f:selectItem itemValue="DNI" itemLabel="DNI"/>
                                         <f:selectItem itemValue="CE" itemLabel="CE"/>
                                         <f:selectItem itemValue="PASAPORTE" itemLabel="Pasaporte"/>
@@ -121,16 +140,23 @@
                                 <div class="col-md-4">
                                     <h:outputLabel for="docNum" value="N° documento" styleClass="form-label"/>
                                     <h:inputText id="docNum" value="#{usuarioBean.usuarioEnEdicion.documentoNumero}" styleClass="form-control"
+                                                 maxlength="25" pt:type="text" pt:inputmode="numeric" pt:pattern="[0-9]{8}"
+                                                 pt:data-validar="documento" pt:data-doc-grupo="editUsuarioDoc"
                                                  required="true" requiredMessage="El número de documento es obligatorio."/>
                                 </div>
                                 <div class="col-md-6">
                                     <h:outputLabel for="email" value="Correo electrónico" styleClass="form-label"/>
                                     <h:inputText id="email" value="#{usuarioBean.usuarioEnEdicion.email}" styleClass="form-control"
+                                                 maxlength="100" pt:type="email" pt:inputmode="email"
+                                                 pt:pattern="[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+                                                 pt:data-validar="email"
                                                  required="true" requiredMessage="El correo electrónico es obligatorio."/>
                                 </div>
                                 <div class="col-md-3">
                                     <h:outputLabel for="telefono" value="Teléfono" styleClass="form-label"/>
                                     <h:inputText id="telefono" value="#{usuarioBean.usuarioEnEdicion.telefono}" styleClass="form-control"
+                                                 maxlength="25" pt:type="tel" pt:inputmode="tel"
+                                                 pt:pattern="[+]?[0-9()\s-]{7,20}" pt:data-validar="telefono"
                                                  required="true" requiredMessage="El teléfono es obligatorio."/>
                                 </div>
                                 <div class="col-md-3">
@@ -145,6 +171,7 @@
                                 <div class="col-12">
                                     <h:outputLabel for="motivo" value="Motivo del cambio" styleClass="form-label"/>
                                     <h:inputText id="motivo" value="#{usuarioBean.motivoEdicion}" styleClass="form-control"
+                                                 maxlength="255"
                                                  required="true" requiredMessage="Indique el motivo del cambio: queda registrado en la auditoría."/>
                                     <small class="text-muted">Obligatorio. Queda registrado en la auditoría junto con el cambio.</small>
                                 </div>
@@ -155,7 +182,8 @@
                             <!-- El formulario no se redibuja al guardar: si hay un error conserva lo escrito
                                  y si todo sale bien el modal se cierra sin vaciarse a la vista -->
                             <h:commandButton value="Guardar corrección" action="#{usuarioBean.guardarEdicion}"
-                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalEditarUsuario">
+                                             styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalEditarUsuario"
+                                             pt:data-validar-form="true">
                                 <f:ajax execute="@form" render=":panelTablaUsuarios :mensajes"/>
                             </h:commandButton>
                         </div>
@@ -210,6 +238,7 @@
                     <h:form id="formFiltroUsuarios" styleClass="row g-2 align-items-center">
                         <div class="col-md-4">
                             <h:inputText value="#{usuarioBean.filtroTexto}" styleClass="form-control form-control-sm"
+                                         maxlength="100" pt:type="search"
                                          pt:placeholder="Buscar por nombre, usuario, correo o documento"/>
                         </div>
                         <div class="col-md-3">

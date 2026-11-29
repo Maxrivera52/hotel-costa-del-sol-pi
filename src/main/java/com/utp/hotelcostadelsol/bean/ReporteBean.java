@@ -1,12 +1,13 @@
 package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.config.ErrorSistema;
-import com.utp.hotelcostadelsol.model.dto.OcupacionTipoDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
 import com.utp.hotelcostadelsol.model.dto.ReporteIngresosResumenDTO;
+import com.utp.hotelcostadelsol.model.dto.ReporteOcupacionDTO;
 import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
 import com.utp.hotelcostadelsol.service.IReporteExportService;
 import com.utp.hotelcostadelsol.service.ReporteService;
+import com.utp.hotelcostadelsol.service.ValidadorCampos;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
@@ -30,7 +31,7 @@ public class ReporteBean implements Serializable {
     private String fechaInicioStr;
     private String fechaFinStr;
     private ReporteIngresosResumenDTO resumen;
-    private final Paginador<OcupacionTipoDTO> paginadorOcupacion = new Paginador<>();
+    private final Paginador<ReporteOcupacionDTO> paginadorOcupacion = new Paginador<>();
     private final Paginador<PagoDTO> paginadorPagos = new Paginador<>();
 
     private final ReporteService reporteService = new ReporteService();
@@ -53,8 +54,8 @@ public class ReporteBean implements Serializable {
             return;
         }
         try {
-            LocalDate ini = LocalDate.parse(StringUtils.trimToEmpty(fechaInicioStr));
-            LocalDate fin = LocalDate.parse(StringUtils.trimToEmpty(fechaFinStr));
+            LocalDate ini = ValidadorCampos.parsearFechaIso(fechaInicioStr, "fecha de inicio");
+            LocalDate fin = ValidadorCampos.parsearFechaIso(fechaFinStr, "fecha de fin");
             this.resumen = reporteService.generarReportePeriodo(ini, fin);
             if (this.resumen != null) {
                 this.paginadorOcupacion.reiniciar(this.resumen.getOcupacionPorTipo());
@@ -122,6 +123,6 @@ public class ReporteBean implements Serializable {
     public String getFechaFinStr() { return fechaFinStr; }
     public void setFechaFinStr(String fechaFinStr) { this.fechaFinStr = fechaFinStr; }
     public ReporteIngresosResumenDTO getResumen() { return resumen; }
-    public Paginador<OcupacionTipoDTO> getPaginadorOcupacion() { return paginadorOcupacion; }
+    public Paginador<ReporteOcupacionDTO> getPaginadorOcupacion() { return paginadorOcupacion; }
     public Paginador<PagoDTO> getPaginadorPagos() { return paginadorPagos; }
 }

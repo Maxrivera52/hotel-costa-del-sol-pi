@@ -10,14 +10,11 @@ import com.utp.hotelcostadelsol.model.dto.ConsultaContactoDTO;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * Servicio de negocio para registrar y atender consultas de contacto y cotizacion personalizada.
  */
 public class ContactoService {
-
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final IConsultaContactoDAO consultaContactoDAO;
     private final IAuditoriaDAO auditoriaDAO;
@@ -35,11 +32,10 @@ public class ContactoService {
         Preconditions.checkNotNull(consulta, "Los datos de la consulta son obligatorios.");
         Preconditions.checkArgument(StringUtils.isNotBlank(consulta.getNombreCompleto()),
                 "El nombre completo es obligatorio.");
-        Preconditions.checkArgument(StringUtils.isNotBlank(consulta.getEmail())
-                && EMAIL_PATTERN.matcher(consulta.getEmail().trim()).matches(),
+        Preconditions.checkArgument(ValidadorCampos.esCorreoValido(consulta.getEmail()),
                 "Debe ingresar un correo electrónico válido.");
-        Preconditions.checkArgument(StringUtils.isNotBlank(consulta.getTelefono()),
-                "El número telefónico es obligatorio.");
+        Preconditions.checkArgument(ValidadorCampos.esTelefonoValido(consulta.getTelefono()),
+                "Debe ingresar un número telefónico válido (7 a 15 dígitos).");
 
         if (consulta.getNumeroHuespedes() == null || consulta.getNumeroHuespedes() < 1) {
             consulta.setNumeroHuespedes(1);

@@ -27,6 +27,7 @@ import com.utp.hotelcostadelsol.service.IReporteExportService;
 import com.utp.hotelcostadelsol.service.RecepcionService;
 import com.utp.hotelcostadelsol.service.ReservaService;
 import com.utp.hotelcostadelsol.service.UsuarioService;
+import com.utp.hotelcostadelsol.service.ValidadorCampos;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.ExternalContext;
@@ -239,8 +240,8 @@ public class ReservaBean implements Serializable {
             return;
         }
         try {
-            LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(busquedaCheckinStr));
-            LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(busquedaCheckoutStr));
+            LocalDate ci = ValidadorCampos.parsearFechaIso(busquedaCheckinStr, "fecha de check-in");
+            LocalDate co = ValidadorCampos.parsearFechaIso(busquedaCheckoutStr, "fecha de check-out");
             int huesp = busquedaHuespedes != null ? busquedaHuespedes : 1;
             this.resultadosDisponibilidad = reservaService.consultarDisponibilidad(ci, co, huesp);
             this.paginadorDisponibilidad.reiniciar(this.resultadosDisponibilidad);
@@ -277,8 +278,8 @@ public class ReservaBean implements Serializable {
 
     public void cotizar() {
         try {
-            LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(fechaCheckinStr));
-            LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(fechaCheckoutStr));
+            LocalDate ci = ValidadorCampos.parsearFechaIso(fechaCheckinStr, "fecha de check-in");
+            LocalDate co = ValidadorCampos.parsearFechaIso(fechaCheckoutStr, "fecha de check-out");
             BigDecimal totalExtras = reservaService.calcularCargoExtrasCatalogo(
                     nuevaReserva.getIdPaquete(),
                     parseServiciosSeleccionados(),
@@ -299,8 +300,8 @@ public class ReservaBean implements Serializable {
             return;
         }
         try {
-            LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(fechaCheckinStr));
-            LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(fechaCheckoutStr));
+            LocalDate ci = ValidadorCampos.parsearFechaIso(fechaCheckinStr, "fecha de check-in");
+            LocalDate co = ValidadorCampos.parsearFechaIso(fechaCheckoutStr, "fecha de check-out");
             nuevaReserva.setFechaCheckin(ci);
             nuevaReserva.setFechaCheckout(co);
 
@@ -384,8 +385,8 @@ public class ReservaBean implements Serializable {
             UsuarioDTO sesion = obtenerUsuarioSesion();
             int idActor = sesion.getIdUsuario();
             boolean esStaff = SesionUsuario.esPersonalOperativo(sesion);
-            LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(editCheckinStr));
-            LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(editCheckoutStr));
+            LocalDate ci = ValidadorCampos.parsearFechaIso(editCheckinStr, "fecha de check-in");
+            LocalDate co = ValidadorCampos.parsearFechaIso(editCheckoutStr, "fecha de check-out");
 
             ReservaDTO mod = reservaService.modificarReserva(
                     reservaEnEdicion.getIdReserva(),

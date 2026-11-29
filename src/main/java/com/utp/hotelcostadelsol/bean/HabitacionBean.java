@@ -9,6 +9,7 @@ import com.utp.hotelcostadelsol.security.Rol;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
 import com.utp.hotelcostadelsol.service.IReporteExportService;
+import com.utp.hotelcostadelsol.service.ValidadorCampos;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.ExternalContext;
@@ -261,8 +262,8 @@ public class HabitacionBean implements Serializable {
             if (idHabitacionBloqueo == null) {
                 throw new IllegalArgumentException("Debe seleccionar una habitación.");
             }
-            LocalDate ini = LocalDate.parse(StringUtils.trimToEmpty(bloqueoInicioStr));
-            LocalDate fin = LocalDate.parse(StringUtils.trimToEmpty(bloqueoFinStr));
+            LocalDate ini = ValidadorCampos.parsearFechaIso(bloqueoInicioStr, "fecha de inicio");
+            LocalDate fin = ValidadorCampos.parsearFechaIso(bloqueoFinStr, "fecha de fin");
             BloqueoHabitacionDTO b = habitacionService.programarBloqueo(idHabitacionBloqueo, ini, fin, bloqueoMotivo, obtenerIdActor());
             agregarMensajeInfo("Bloqueo Programado",
                     "Habitación " + b.getNumeroHabitacion() + " bloqueada del " + b.getFechaInicio() + " al " + b.getFechaFin() + ".");

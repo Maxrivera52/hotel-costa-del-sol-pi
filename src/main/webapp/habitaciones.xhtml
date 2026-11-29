@@ -74,11 +74,16 @@
                                     <div class="col-md-3">
                                         <h:outputLabel for="numero" value="Número" styleClass="form-label"/>
                                         <h:inputText id="numero" value="#{habitacionBean.nuevaHabitacion.numero}" styleClass="form-control"
+                                                     maxlength="10" pt:type="text" pt:pattern="[A-Za-z0-9-]{1,10}"
+                                                     pt:data-validar="codigo-hab" pt:placeholder="Ej. 101"
                                                      required="true" requiredMessage="El número de habitación es obligatorio."/>
                                     </div>
                                     <div class="col-md-2">
                                         <h:outputLabel for="piso" value="Piso" styleClass="form-label"/>
                                         <h:inputText id="piso" value="#{habitacionBean.nuevaHabitacion.piso}" styleClass="form-control"
+                                                     pt:type="number" pt:min="1" pt:max="99" pt:step="1" pt:inputmode="numeric"
+                                                     pt:data-validar="entero"
+                                                     required="true" requiredMessage="El piso es obligatorio."
                                                      converterMessage="El piso debe ser un número entero."/>
                                     </div>
                                     <div class="col-md-4">
@@ -90,18 +95,23 @@
                                     <div class="col-md-3">
                                         <h:outputLabel for="precio" value="Tarifa / noche (S/)" styleClass="form-label"/>
                                         <h:inputText id="precio" value="#{habitacionBean.nuevaHabitacion.precioPorNoche}" styleClass="form-control"
+                                                     pt:type="number" pt:min="0.01" pt:max="99999999.99" pt:step="0.01" pt:inputmode="decimal"
+                                                     pt:data-validar="decimal"
+                                                     required="true" requiredMessage="La tarifa por noche es obligatoria."
                                                      converterMessage="La tarifa por noche debe ser un monto válido."/>
                                     </div>
                                     <div class="col-12">
                                         <h:outputLabel for="observaciones" value="Observaciones / ubicación" styleClass="form-label"/>
-                                        <h:inputText id="observaciones" value="#{habitacionBean.nuevaHabitacion.observaciones}" styleClass="form-control"/>
+                                        <h:inputText id="observaciones" value="#{habitacionBean.nuevaHabitacion.observaciones}" styleClass="form-control"
+                                                     maxlength="255"/>
                                     </div>
                                 </div>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                                 <h:commandButton value="Guardar habitación" action="#{habitacionBean.guardarHabitacion}"
-                                                 styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalNuevaHab">
+                                                 styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalNuevaHab"
+                                                 pt:data-validar-form="true">
                                     <f:ajax execute="@form" render="@form :panelTabla :formBloqueos :mensajes"/>
                                 </h:commandButton>
                             </div>
@@ -122,11 +132,16 @@
                                     <div class="col-md-3">
                                         <h:outputLabel for="numero" value="Número" styleClass="form-label"/>
                                         <h:inputText id="numero" value="#{habitacionBean.habitacionEnEdicion.numero}" styleClass="form-control"
+                                                     maxlength="10" pt:type="text" pt:pattern="[A-Za-z0-9-]{1,10}"
+                                                     pt:data-validar="codigo-hab" pt:placeholder="Ej. 101"
                                                      required="true" requiredMessage="El número de habitación es obligatorio."/>
                                     </div>
                                     <div class="col-md-2">
                                         <h:outputLabel for="piso" value="Piso" styleClass="form-label"/>
                                         <h:inputText id="piso" value="#{habitacionBean.habitacionEnEdicion.piso}" styleClass="form-control"
+                                                     pt:type="number" pt:min="1" pt:max="99" pt:step="1" pt:inputmode="numeric"
+                                                     pt:data-validar="entero"
+                                                     required="true" requiredMessage="El piso es obligatorio."
                                                      converterMessage="El piso debe ser un número entero."/>
                                     </div>
                                     <div class="col-md-4">
@@ -138,11 +153,15 @@
                                     <div class="col-md-3">
                                         <h:outputLabel for="precio" value="Tarifa / noche (S/)" styleClass="form-label"/>
                                         <h:inputText id="precio" value="#{habitacionBean.habitacionEnEdicion.precioPorNoche}" styleClass="form-control"
+                                                     pt:type="number" pt:min="0.01" pt:max="99999999.99" pt:step="0.01" pt:inputmode="decimal"
+                                                     pt:data-validar="decimal"
+                                                     required="true" requiredMessage="La tarifa por noche es obligatoria."
                                                      converterMessage="La tarifa por noche debe ser un monto válido."/>
                                     </div>
                                     <div class="col-12">
                                         <h:outputLabel for="observaciones" value="Observaciones" styleClass="form-label"/>
-                                        <h:inputText id="observaciones" value="#{habitacionBean.habitacionEnEdicion.observaciones}" styleClass="form-control"/>
+                                        <h:inputText id="observaciones" value="#{habitacionBean.habitacionEnEdicion.observaciones}" styleClass="form-control"
+                                                     maxlength="255"/>
                                     </div>
                                 </h:panelGroup>
                             </div>
@@ -151,7 +170,8 @@
                                 <!-- El formulario no se redibuja al guardar: si hay un error conserva lo escrito
                                      y si todo sale bien el modal se cierra sin vaciarse a la vista -->
                                 <h:commandButton value="Actualizar" action="#{habitacionBean.actualizarHabitacion}"
-                                                 styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalEditarHab">
+                                                 styleClass="btn btn-cds-gold px-4" pt:data-modal-cerrar="modalEditarHab"
+                                                 pt:data-validar-form="true">
                                     <f:ajax execute="@form" render=":panelTabla :formBloqueos :mensajes"/>
                                 </h:commandButton>
                             </div>
@@ -175,21 +195,30 @@
                                     <div class="col-md-2">
                                         <h:outputLabel for="codigo" value="Código" styleClass="form-label"/>
                                         <h:inputText id="codigo" value="#{habitacionBean.tipoEnEdicion.codigo}" styleClass="form-control form-control-sm"
+                                                     maxlength="30" pt:type="text" pt:pattern="[A-Za-z0-9_-]{2,30}"
+                                                     pt:data-validar="codigo-cat"
                                                      required="true" requiredMessage="El código de la categoría es obligatorio."/>
                                     </div>
                                     <div class="col-md-4">
                                         <h:outputLabel for="nombre" value="Nombre de la categoría" styleClass="form-label"/>
                                         <h:inputText id="nombre" value="#{habitacionBean.tipoEnEdicion.nombre}" styleClass="form-control form-control-sm"
+                                                     maxlength="100" pt:type="text"
                                                      required="true" requiredMessage="El nombre de la categoría es obligatorio."/>
                                     </div>
                                     <div class="col-md-2">
                                         <h:outputLabel for="tarifa" value="Tarifa base (S/)" styleClass="form-label"/>
                                         <h:inputText id="tarifa" value="#{habitacionBean.tipoEnEdicion.precioBaseNoche}" styleClass="form-control form-control-sm"
+                                                     pt:type="number" pt:min="0.01" pt:max="99999999.99" pt:step="0.01" pt:inputmode="decimal"
+                                                     pt:data-validar="decimal"
+                                                     required="true" requiredMessage="La tarifa base es obligatoria."
                                                      converterMessage="La tarifa base debe ser un monto válido."/>
                                     </div>
                                     <div class="col-md-2">
                                         <h:outputLabel for="capacidad" value="Capacidad máx." styleClass="form-label"/>
                                         <h:inputText id="capacidad" value="#{habitacionBean.tipoEnEdicion.capacidadMaxima}" styleClass="form-control form-control-sm"
+                                                     pt:type="number" pt:min="1" pt:max="50" pt:step="1" pt:inputmode="numeric"
+                                                     pt:data-validar="entero"
+                                                     required="true" requiredMessage="La capacidad máxima es obligatoria."
                                                      converterMessage="La capacidad máxima debe ser un número entero."/>
                                     </div>
                                     <div class="col-md-2">
@@ -200,11 +229,13 @@
                                     </div>
                                     <div class="col-md-8">
                                         <h:outputLabel for="descripcion" value="Descripción" styleClass="form-label"/>
-                                        <h:inputText id="descripcion" value="#{habitacionBean.tipoEnEdicion.descripcion}" styleClass="form-control form-control-sm"/>
+                                        <h:inputText id="descripcion" value="#{habitacionBean.tipoEnEdicion.descripcion}" styleClass="form-control form-control-sm"
+                                                     maxlength="500"/>
                                     </div>
                                     <div class="col-md-4 d-flex gap-2">
                                         <h:commandButton value="Guardar categoría" action="#{habitacionBean.guardarTipo}"
-                                                         styleClass="btn btn-cds-navy btn-sm fw-semibold w-50 order-2">
+                                                         styleClass="btn btn-cds-navy btn-sm fw-semibold w-50 order-2"
+                                                         pt:data-validar-form="true">
                                             <f:ajax execute="@form" render="@form :formTablaTipos :panelTabla :formFiltro :formNuevaHab :mensajes"/>
                                         </h:commandButton>
                                         <h:commandButton value="Limpiar" action="#{habitacionBean.limpiarTipoEnEdicion}"
@@ -264,22 +295,26 @@
                                     </div>
                                     <div class="col-md-2">
                                         <h:outputLabel for="desde" value="Desde" styleClass="form-label"/>
-                                        <h:inputText id="desde" value="#{habitacionBean.bloqueoInicioStr}" styleClass="form-control form-control-sm" pt:type="date"
+                                        <h:inputText id="desde" value="#{habitacionBean.bloqueoInicioStr}" styleClass="form-control form-control-sm"
+                                                     pt:type="date" pt:data-fecha-inicio="bloqueoFechas"
                                                      required="true" requiredMessage="Indique la fecha de inicio del bloqueo."/>
                                     </div>
                                     <div class="col-md-2">
                                         <h:outputLabel for="hasta" value="Hasta" styleClass="form-label"/>
-                                        <h:inputText id="hasta" value="#{habitacionBean.bloqueoFinStr}" styleClass="form-control form-control-sm" pt:type="date"
+                                        <h:inputText id="hasta" value="#{habitacionBean.bloqueoFinStr}" styleClass="form-control form-control-sm"
+                                                     pt:type="date" pt:data-fecha-fin="bloqueoFechas" pt:data-fecha-estricta="true"
                                                      required="true" requiredMessage="Indique la fecha de fin del bloqueo."/>
                                     </div>
                                     <div class="col-md-3">
                                         <h:outputLabel for="motivo" value="Motivo" styleClass="form-label"/>
                                         <h:inputText id="motivo" value="#{habitacionBean.bloqueoMotivo}" styleClass="form-control form-control-sm"
+                                                     maxlength="255"
                                                      required="true" requiredMessage="El motivo del bloqueo es obligatorio."/>
                                     </div>
                                     <div class="col-md-2">
                                         <h:commandButton value="Programar bloqueo" action="#{habitacionBean.programarBloqueo}"
-                                                         styleClass="btn btn-cds-gold btn-sm w-100">
+                                                         styleClass="btn btn-cds-gold btn-sm w-100"
+                                                         pt:data-validar-form="true">
                                             <f:ajax execute="@form" render="@form :formTablaBloqueos :panelTabla :mensajes"/>
                                         </h:commandButton>
                                     </div>

@@ -2,6 +2,7 @@
                 xmlns:h="jakarta.faces.html"
                 xmlns:f="jakarta.faces.core"
                 xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
 
     <ui:define name="title">Hotel Wyndham Costa del Sol Chiclayo - Contacto</ui:define>
@@ -32,15 +33,26 @@
                         <legend>Datos personales</legend>
                         <label for="nombre">Nombre completo:</label>
                         <h:inputText id="nombre" value="#{contactoBean.nuevaConsulta.nombreCompleto}"
+                                     maxlength="150" pt:type="text" pt:minlength="2" pt:autocomplete="name"
+                                     pt:pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü'.\s-]{2,150}" pt:data-validar="nombre"
                                      required="true" requiredMessage="Ingrese su nombre completo."/>
+                        <h:message for="nombre" styleClass="text-danger small d-block mt-1"/>
 
                         <label for="email">Correo electrónico:</label>
                         <h:inputText id="email" value="#{contactoBean.nuevaConsulta.email}"
+                                     maxlength="120" pt:type="email" pt:inputmode="email" pt:autocomplete="email"
+                                     pt:pattern="[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+                                     pt:placeholder="ejemplo@correo.com" pt:data-validar="email"
                                      required="true" requiredMessage="Ingrese su correo electrónico."/>
+                        <h:message for="email" styleClass="text-danger small d-block mt-1"/>
 
                         <label for="telefono">Celular / Teléfono:</label>
                         <h:inputText id="telefono" value="#{contactoBean.nuevaConsulta.telefono}"
+                                     maxlength="30" pt:type="tel" pt:inputmode="tel" pt:autocomplete="tel"
+                                     pt:pattern="[+]?[0-9()\s-]{7,20}" pt:placeholder="987654321"
+                                     pt:data-validar="telefono"
                                      required="true" requiredMessage="Ingrese su teléfono de contacto."/>
+                        <h:message for="telefono" styleClass="text-danger small d-block mt-1"/>
                     </fieldset>
 
                     <fieldset>
@@ -61,22 +73,32 @@
                                            itemLabel="#{paq.titulo} (#{paq.precioTexto})"/>
                         </h:selectOneMenu>
 
-                        <label for="checkin">Fecha tentativa de check-in (YYYY-MM-DD, opcional):</label>
-                        <h:inputText id="checkin" value="#{contactoBean.fechaCheckinStr}" placeholder="2026-12-15"/>
+                        <label for="checkin">Fecha tentativa de check-in (opcional):</label>
+                        <h:inputText id="checkin" value="#{contactoBean.fechaCheckinStr}"
+                                     pt:type="date" pt:data-fecha-inicio="contactoFechas"/>
+                        <h:message for="checkin" styleClass="text-danger small d-block mt-1"/>
 
-                        <label for="checkout">Fecha tentativa de check-out (YYYY-MM-DD, opcional):</label>
-                        <h:inputText id="checkout" value="#{contactoBean.fechaCheckoutStr}" placeholder="2026-12-18"/>
+                        <label for="checkout">Fecha tentativa de check-out (opcional):</label>
+                        <h:inputText id="checkout" value="#{contactoBean.fechaCheckoutStr}"
+                                     pt:type="date" pt:data-fecha-fin="contactoFechas" pt:data-fecha-estricta="true"/>
+                        <h:message for="checkout" styleClass="text-danger small d-block mt-1"/>
 
                         <label for="huespedes">Número estimado de huéspedes:</label>
-                        <h:inputText id="huespedes" value="#{contactoBean.nuevaConsulta.numeroHuespedes}"/>
+                        <h:inputText id="huespedes" value="#{contactoBean.nuevaConsulta.numeroHuespedes}"
+                                     pt:type="number" pt:min="1" pt:max="200" pt:step="1" pt:inputmode="numeric"
+                                     pt:data-validar="entero"
+                                     converterMessage="El número de huéspedes debe ser un entero positivo."/>
+                        <h:message for="huespedes" styleClass="text-danger small d-block mt-1"/>
 
                         <label for="mensaje">Comentarios o requerimientos especiales:</label>
-                        <h:inputTextarea id="mensaje" value="#{contactoBean.nuevaConsulta.mensaje}" rows="4"/>
+                        <h:inputTextarea id="mensaje" value="#{contactoBean.nuevaConsulta.mensaje}" rows="4"
+                                         pt:maxlength="1000"/>
                     </fieldset>
 
                     <div class="botones">
                         <h:commandButton value="Enviar Consulta" action="#{contactoBean.enviarConsulta}" styleClass="btn-reservar"/>
-                        <h:commandButton value="Limpiar formulario" action="#{contactoBean.limpiar}" immediate="true" styleClass="btn-limpiar"/>
+                        <h:commandButton value="Limpiar formulario" action="#{contactoBean.limpiar}" immediate="true"
+                                         pt:formnovalidate="formnovalidate" styleClass="btn-limpiar"/>
                     </div>
                 </h:form>
             </section>

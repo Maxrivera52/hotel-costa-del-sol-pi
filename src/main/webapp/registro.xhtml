@@ -2,6 +2,7 @@
                 xmlns:h="jakarta.faces.html"
                 xmlns:f="jakarta.faces.core"
                 xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
 
     <ui:define name="title">Hotel Costa del Sol - Registro de Cliente</ui:define>
@@ -33,14 +34,17 @@
                             <div class="row g-3">
                                 <div class="col-12">
                                     <label class="form-label fw-semibold text-secondary">Nombre Completo:</label>
-                                    <h:inputText id="nombreCompleto" value="#{registroBean.nombreCompleto}" styleClass="form-control" required="true"
-                                                 requiredMessage="El nombre completo es obligatorio."/>
+                                    <h:inputText id="nombreCompleto" value="#{registroBean.nombreCompleto}" styleClass="form-control"
+                                                 maxlength="150" pt:type="text" pt:minlength="2" pt:autocomplete="name"
+                                                 pt:pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü'.\s-]{2,150}" pt:data-validar="nombre"
+                                                 required="true" requiredMessage="El nombre completo es obligatorio."/>
                                     <h:message for="nombreCompleto" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-4">
                                     <label class="form-label fw-semibold text-secondary">Tipo Documento:</label>
-                                    <h:selectOneMenu value="#{registroBean.documentoTipo}" styleClass="form-select">
+                                    <h:selectOneMenu id="docTipo" value="#{registroBean.documentoTipo}" styleClass="form-select"
+                                                     pt:data-doc-tipo="registroDoc">
                                         <f:selectItem itemValue="DNI" itemLabel="DNI"/>
                                         <f:selectItem itemValue="CE" itemLabel="Carné Extranjería"/>
                                         <f:selectItem itemValue="PASAPORTE" itemLabel="Pasaporte"/>
@@ -49,43 +53,57 @@
 
                                 <div class="col-md-8">
                                     <label class="form-label fw-semibold text-secondary">N° Documento:</label>
-                                    <h:inputText id="docNum" value="#{registroBean.documentoNumero}" styleClass="form-control" required="true"
-                                                 requiredMessage="El número de documento es obligatorio."/>
+                                    <h:inputText id="docNum" value="#{registroBean.documentoNumero}" styleClass="form-control"
+                                                 maxlength="25" pt:type="text" pt:inputmode="numeric" pt:pattern="[0-9]{8}"
+                                                 pt:data-validar="documento" pt:data-doc-grupo="registroDoc"
+                                                 required="true" requiredMessage="El número de documento es obligatorio."/>
                                     <h:message for="docNum" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-7">
                                     <label class="form-label fw-semibold text-secondary">Correo Electrónico:</label>
-                                    <h:inputText id="email" value="#{registroBean.email}" styleClass="form-control" required="true"
-                                                 requiredMessage="El correo electrónico es obligatorio."/>
+                                    <h:inputText id="email" value="#{registroBean.email}" styleClass="form-control"
+                                                 maxlength="100" pt:type="email" pt:inputmode="email" pt:autocomplete="email"
+                                                 pt:pattern="[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+                                                 pt:placeholder="ejemplo@correo.com" pt:data-validar="email"
+                                                 required="true" requiredMessage="El correo electrónico es obligatorio."/>
                                     <h:message for="email" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-5">
                                     <label class="form-label fw-semibold text-secondary">Teléfono / Celular:</label>
-                                    <h:inputText id="telefono" value="#{registroBean.telefono}" styleClass="form-control" required="true"
-                                                 requiredMessage="El teléfono es obligatorio."/>
+                                    <h:inputText id="telefono" value="#{registroBean.telefono}" styleClass="form-control"
+                                                 maxlength="25" pt:type="tel" pt:inputmode="tel" pt:autocomplete="tel"
+                                                 pt:pattern="[+]?[0-9()\s-]{7,20}" pt:placeholder="987654321"
+                                                 pt:data-validar="telefono"
+                                                 required="true" requiredMessage="El teléfono es obligatorio."/>
                                     <h:message for="telefono" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-12">
                                     <label class="form-label fw-semibold text-secondary">Nombre de Usuario:</label>
-                                    <h:inputText id="username" value="#{registroBean.username}" styleClass="form-control" required="true"
-                                                 requiredMessage="El nombre de usuario es obligatorio."/>
+                                    <h:inputText id="username" value="#{registroBean.username}" styleClass="form-control"
+                                                 maxlength="50" pt:type="text" pt:minlength="3" pt:autocomplete="username"
+                                                 pt:pattern="[A-Za-z0-9._-]{3,50}" pt:data-validar="username"
+                                                 required="true" requiredMessage="El nombre de usuario es obligatorio."/>
                                     <h:message for="username" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold text-secondary">Contraseña:</label>
-                                    <h:inputSecret id="password" value="#{registroBean.password}" styleClass="form-control" required="true"
-                                                   requiredMessage="Debe ingresar una contraseña."/>
+                                    <h:inputSecret id="password" value="#{registroBean.password}" styleClass="form-control"
+                                                   maxlength="100" pt:minlength="6" pt:autocomplete="new-password"
+                                                   pt:data-validar="password" pt:data-pass-grupo="registroPass"
+                                                   required="true" requiredMessage="Debe ingresar una contraseña."/>
                                     <h:message for="password" styleClass="text-danger small"/>
                                 </div>
 
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold text-secondary">Confirmar Contraseña:</label>
-                                    <h:inputSecret id="confirmarPassword" value="#{registroBean.confirmarPassword}" styleClass="form-control" required="true"
-                                                   requiredMessage="Debe confirmar su contraseña."/>
+                                    <h:inputSecret id="confirmarPassword" value="#{registroBean.confirmarPassword}" styleClass="form-control"
+                                                   maxlength="100" pt:minlength="6" pt:autocomplete="new-password"
+                                                   pt:data-validar="password-confirm" pt:data-pass-grupo="registroPass"
+                                                   required="true" requiredMessage="Debe confirmar su contraseña."/>
                                     <h:message for="confirmarPassword" styleClass="text-danger small"/>
                                 </div>
 

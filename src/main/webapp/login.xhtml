@@ -2,6 +2,7 @@
                 xmlns:h="jakarta.faces.html"
                 xmlns:f="jakarta.faces.core"
                 xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
 
     <ui:param name="statelessView" value="#{true}"/>
@@ -36,6 +37,11 @@
                                 <h:inputText id="username"
                                              value="#{loginBean.username}"
                                              styleClass="form-control form-control-lg"
+                                             maxlength="100"
+                                             pt:type="text"
+                                             pt:autocomplete="username"
+                                             pt:placeholder="Usuario o correo electrónico"
+                                             pt:data-validar="identificador"
                                              required="true"
                                              requiredMessage="Debe ingresar su usuario o correo electrónico."/>
                                 <h:message for="username" styleClass="text-danger small"/>
@@ -48,6 +54,8 @@
                                 <h:inputSecret id="password"
                                                value="#{loginBean.password}"
                                                styleClass="form-control form-control-lg"
+                                               maxlength="100"
+                                               pt:autocomplete="current-password"
                                                required="true"
                                                requiredMessage="Debe ingresar su contraseña."/>
                                 <h:message for="password" styleClass="text-danger small"/>
