@@ -231,6 +231,11 @@ public class RecepcionBean implements Serializable {
                 this.idReservaCheckout = null;
                 this.consumosAdicionales = BigDecimal.ZERO;
                 cargarDatos();
+            } else {
+                // Sin este aviso el modal se cerraria como si la salida se hubiera registrado
+                FacesContext.getCurrentInstance().addMessage(null,
+                        new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Check-out",
+                                "No se pudo cerrar la estancia. Actualice la página y verifique el estado de la reserva."));
             }
         } catch (Exception e) {
             LOGGER.warn("Error al procesar check-out: {}", e.getMessage());
