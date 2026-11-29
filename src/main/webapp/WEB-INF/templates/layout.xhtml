@@ -93,6 +93,20 @@
                             </h:link>
                         </li>
                     </h:panelGroup>
+                    <h:panelGroup rendered="#{loginBean.esAdmin}">
+                        <li class="nav-item">
+                            <h:link outcome="usuarios.xhtml" styleClass="nav-link text-warning">
+                                <i class="bi bi-people me-1"></i> Usuarios
+                            </h:link>
+                        </li>
+                    </h:panelGroup>
+                    <h:panelGroup rendered="#{loginBean.esAdmin}">
+                        <li class="nav-item">
+                            <h:link outcome="reportes.xhtml" styleClass="nav-link text-warning">
+                                <i class="bi bi-bar-chart-line me-1"></i> Reportes
+                            </h:link>
+                        </li>
+                    </h:panelGroup>
                 </ul>
 
                 <!-- Sección de Sesión de Usuario -->
@@ -116,6 +130,10 @@
                                     <li><h:link outcome="habitaciones.xhtml" styleClass="dropdown-item"><i class="bi bi-building-gear me-1"></i> #{loginBean.esAdmin ? 'Gestionar Habitaciones' : 'Inventario de Habitaciones'}</h:link></li>
                                     <li><h:link outcome="reservas.xhtml" styleClass="dropdown-item"><i class="bi bi-journal-bookmark me-1"></i> Padrón General de Reservas</h:link></li>
                                     <li><h:link outcome="recepcion.xhtml" styleClass="dropdown-item"><i class="bi bi-key-fill me-1"></i> Check-in / Check-out y Pagos</h:link></li>
+                                </h:panelGroup>
+                                <h:panelGroup rendered="#{loginBean.esAdmin}">
+                                    <li><h:link outcome="usuarios.xhtml" styleClass="dropdown-item"><i class="bi bi-people-fill me-1"></i> Usuarios y Clientes</h:link></li>
+                                    <li><h:link outcome="reportes.xhtml" styleClass="dropdown-item"><i class="bi bi-bar-chart-line-fill me-1"></i> Reportes Gerenciales</h:link></li>
                                 </h:panelGroup>
 
                                 <li><h:link outcome="perfil.xhtml" styleClass="dropdown-item"><i class="bi bi-person-gear me-1"></i> Mi Perfil</h:link></li>

@@ -1,6 +1,8 @@
 package com.utp.hotelcostadelsol.service;
 
+import com.utp.hotelcostadelsol.config.TransactionRunner;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
+import com.utp.hotelcostadelsol.dao.IBloqueoHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IReservaDAO;
 import com.utp.hotelcostadelsol.dao.ITipoHabitacionDAO;
@@ -44,11 +46,17 @@ class ReservaServiceTest {
     @Mock
     private IAuditoriaDAO auditoriaDAO;
 
+    @Mock
+    private IBloqueoHabitacionDAO bloqueoHabitacionDAO;
+
     private ReservaService reservaService;
 
     @BeforeEach
     void setUp() {
-        reservaService = new ReservaService(reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO);
+        reservaService = new ReservaService(
+                reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO,
+                bloqueoHabitacionDAO, TransactionRunner::directExecute
+        );
     }
 
     @Test
@@ -214,5 +222,64 @@ class ReservaServiceTest {
         assertEquals("201", resultados.get(0).getNumeroHabitacion());
         assertEquals(3L, resultados.get(0).getNoches());
         assertEquals(new BigDecimal("540.00"), resultados.get(0).getImporteTotal());
+    }
+
+    @Test
+    @DisplayName("Debe modificar reserva PENDIENTE recalculando tarifa y rechazando reservas en CHECK_IN")
+    void shouldModifyPendingReservationAndRejectCheckedIn() {
+        ReservaDTO actual = new ReservaDTO(12, "WYN-2026-MOD12", 3, "Joel Cori",
+                1, "Simple", null, "Sin asignar",
+                LocalDate.now().plusDays(1), LocalDate.now().plusDays(2),
+                1, new BigDecimal("120.00"), BigDecimal.ZERO, new BigDecimal("120.00"),
+                "PENDIENTE", "WEB", "");
+        TipoHabitacionDTO deluxe = new TipoHabitacionDTO(2, "deluxe", "Deluxe", "Desc", new BigDecimal("180.00"), 2);
+        HabitacionDTO h201 = new HabitacionDTO(3, 2, "201", 2, "Deluxe", "DISPONIBLE", new BigDecimal("180.00"), "");
+
+        when(reservaDAO.findById(12)).thenReturn(Optional.of(actual));
+        when(tipoHabitacionDAO.findById(2)).thenReturn(Optional.of(deluxe));
+        when(habitacionDAO.findByFiltro("", 2)).thenReturn(List.of(h201));
+        when(bloqueoHabitacionDAO.findHabitacionesBloqueadasEnRango(any(), any())).thenReturn(List.of());
+        when(reservaDAO.contarReservasSolapadasPorTipo(eq(2), any(), any(), eq(12))).thenReturn(0);
+        when(reservaDAO.updateReserva(any(ReservaDTO.class))).thenReturn(true);
+
+        ReservaDTO modificada = reservaService.modificarReserva(
+                12, 2, null, LocalDate.now().plusDays(3), LocalDate.now().plusDays(6),
+                2, new BigDecimal("40.00"), true, "Cambio de fechas", 3, false
+        );
+
+        assertEquals(new BigDecimal("580.00"), modificada.getMontoTotal());
+        verify(auditoriaDAO).registrarEvento(any());
+
+        ReservaDTO enCheckin = new ReservaDTO(13, "WYN-2026-CHK13", 3, "Joel Cori",
+                1, "Simple", 2, "102", LocalDate.now(), LocalDate.now().plusDays(1),
+                1, new BigDecimal("120.00"), BigDecimal.ZERO, new BigDecimal("120.00"),
+                "CHECK_IN", "WEB", "");
+        when(reservaDAO.findById(13)).thenReturn(Optional.of(enCheckin));
+
+        assertThrows(IllegalStateException.class, () -> reservaService.modificarReserva(
+                13, 2, null, LocalDate.now().plusDays(1), LocalDate.now().plusDays(2),
+                1, BigDecimal.ZERO, false, "", 3, false
+        ));
+    }
+
+    @Test
+    @DisplayName("Debe rechazar reserva sobre habitacion con bloqueo programado en las fechas")
+    void shouldRejectReservationOnBlockedRoom() {
+        TipoHabitacionDTO deluxe = new TipoHabitacionDTO(2, "deluxe", "Deluxe", "Desc", new BigDecimal("180.00"), 2);
+        HabitacionDTO hab202 = new HabitacionDTO(4, 2, "202", 2, "Deluxe", "DISPONIBLE", new BigDecimal("180.00"), "");
+
+        when(tipoHabitacionDAO.findById(2)).thenReturn(Optional.of(deluxe));
+        when(habitacionDAO.findById(4)).thenReturn(Optional.of(hab202));
+        when(bloqueoHabitacionDAO.existeBloqueoEnRango(eq(4), any(), any())).thenReturn(true);
+
+        ReservaDTO nueva = new ReservaDTO();
+        nueva.setIdCliente(3);
+        nueva.setIdTipoHabitacion(2);
+        nueva.setIdHabitacion(4);
+        nueva.setNumeroHuespedes(2);
+        nueva.setFechaCheckin(LocalDate.now().plusDays(10));
+        nueva.setFechaCheckout(LocalDate.now().plusDays(12));
+
+        assertThrows(IllegalStateException.class, () -> reservaService.crearReserva(nueva));
     }
 }

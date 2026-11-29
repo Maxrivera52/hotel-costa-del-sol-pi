@@ -20,6 +20,8 @@ public interface IReservaDAO {
 
     List<ReservaDTO> findByEstado(String estado);
 
+    List<ReservaDTO> findByFiltros(String estado, LocalDate desde, LocalDate hasta, String textoBusqueda, Integer idCliente);
+
     boolean existeSolapamientoHabitacion(int idHabitacion, LocalDate checkin, LocalDate checkout, Integer excludeReservaId);
 
     int contarReservasSolapadasPorTipo(int idTipoHabitacion, LocalDate checkin, LocalDate checkout, Integer excludeReservaId);
@@ -27,6 +29,8 @@ public interface IReservaDAO {
     List<Integer> findHabitacionesOcupadasEnRango(LocalDate checkin, LocalDate checkout);
 
     ReservaDTO save(ReservaDTO reserva);
+
+    boolean updateReserva(ReservaDTO reserva);
 
     boolean updateEstado(int idReserva, String nuevoEstado);
 

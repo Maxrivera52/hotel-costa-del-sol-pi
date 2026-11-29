@@ -62,6 +62,14 @@
                             <h:link outcome="habitaciones.xhtml" styleClass="btn btn-outline-light px-4">
                                 <i class="bi bi-door-open me-2"></i> #{loginBean.esAdmin ? 'Gestión de Habitaciones' : 'Inventario de Habitaciones'}
                             </h:link>
+                            <h:panelGroup rendered="#{loginBean.esAdmin}">
+                                <h:link outcome="usuarios.xhtml" styleClass="btn btn-outline-warning px-4">
+                                    <i class="bi bi-people me-2"></i> Usuarios y Clientes
+                                </h:link>
+                                <h:link outcome="reportes.xhtml" styleClass="btn btn-outline-info px-4">
+                                    <i class="bi bi-bar-chart-line me-2"></i> Reportes por Período
+                                </h:link>
+                            </h:panelGroup>
                         </div>
                     </div>
                 </div>

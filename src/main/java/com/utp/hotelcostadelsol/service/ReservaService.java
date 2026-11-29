@@ -5,8 +5,10 @@ import com.google.common.collect.ImmutableMap;
 import com.utp.hotelcostadelsol.config.DatabaseConfig;
 import com.utp.hotelcostadelsol.config.TransactionRunner;
 import com.utp.hotelcostadelsol.dao.AuditoriaDAO;
+import com.utp.hotelcostadelsol.dao.BloqueoHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.HabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
+import com.utp.hotelcostadelsol.dao.IBloqueoHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IReservaDAO;
 import com.utp.hotelcostadelsol.dao.ITipoHabitacionDAO;
@@ -36,7 +38,7 @@ import java.util.stream.Collectors;
 
 /**
  * Servicio de negocio que orquesta la cotizacion dinamica, consulta de disponibilidad,
- * validacion de solapamientos/capacidad e idempotencia del ciclo de vida de reservas.
+ * validacion de solapamientos/bloqueos/capacidad, modificacion e idempotencia de reservas.
  */
 public class ReservaService {
 
@@ -46,24 +48,35 @@ public class ReservaService {
     private final ITipoHabitacionDAO tipoHabitacionDAO;
     private final IHabitacionDAO habitacionDAO;
     private final IAuditoriaDAO auditoriaDAO;
+    private final IBloqueoHabitacionDAO bloqueoHabitacionDAO;
     private final TransactionRunner transactionRunner;
 
     public ReservaService() {
-        this(new ReservaDAO(), new TipoHabitacionDAO(), new HabitacionDAO(), new AuditoriaDAO(), DatabaseConfig::executeInTransaction);
+        this(new ReservaDAO(), new TipoHabitacionDAO(), new HabitacionDAO(), new AuditoriaDAO(),
+                new BloqueoHabitacionDAO(), DatabaseConfig::executeInTransaction);
     }
 
     public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
                           IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO) {
-        this(reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO, TransactionRunner::directExecute);
+        this(reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO,
+                new BloqueoHabitacionDAO(), TransactionRunner::directExecute);
     }
 
     public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
                           IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO,
                           TransactionRunner transactionRunner) {
+        this(reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO,
+                new BloqueoHabitacionDAO(), transactionRunner);
+    }
+
+    public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
+                          IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO,
+                          IBloqueoHabitacionDAO bloqueoHabitacionDAO, TransactionRunner transactionRunner) {
         this.reservaDAO = Preconditions.checkNotNull(reservaDAO, "IReservaDAO requerido");
         this.tipoHabitacionDAO = Preconditions.checkNotNull(tipoHabitacionDAO, "ITipoHabitacionDAO requerido");
         this.habitacionDAO = Preconditions.checkNotNull(habitacionDAO, "IHabitacionDAO requerido");
         this.auditoriaDAO = Preconditions.checkNotNull(auditoriaDAO, "IAuditoriaDAO requerido");
+        this.bloqueoHabitacionDAO = Preconditions.checkNotNull(bloqueoHabitacionDAO, "IBloqueoHabitacionDAO requerido");
         this.transactionRunner = Preconditions.checkNotNull(transactionRunner, "TransactionRunner requerido");
     }
 
@@ -89,7 +102,7 @@ public class ReservaService {
     }
 
     /**
-     * Consulta habitaciones disponibles para un rango de fechas y numero de huespedes (CU04 / RF05).
+     * Consulta habitaciones disponibles excluyendo mantenimiento, inactivas, reservas solapadas y bloqueos (CU04 / RF05).
      */
     public List<DisponibilidadDTO> consultarDisponibilidad(LocalDate checkin, LocalDate checkout, int huespedes) {
         validarFechasNoPasadas(checkin, checkout);
@@ -105,13 +118,16 @@ public class ReservaService {
         }
 
         Set<Integer> habitacionesOcupadas = new HashSet<>(reservaDAO.findHabitacionesOcupadasEnRango(checkin, checkout));
+        Set<Integer> habitacionesBloqueadas = new HashSet<>(bloqueoHabitacionDAO.findHabitacionesBloqueadasEnRango(checkin, checkout));
         List<HabitacionDTO> todasHabitaciones = habitacionDAO.findAll();
         List<DisponibilidadDTO> disponibles = new ArrayList<>();
 
         for (TipoHabitacionDTO tipo : tiposCompatibles) {
             List<HabitacionDTO> operativasTipo = todasHabitaciones.stream()
-                    .filter(h -> h.getIdTipo() == tipo.getIdTipo()
-                            && !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado()))
+                    .filter(h -> h.isActivo()
+                            && h.getIdTipo() == tipo.getIdTipo()
+                            && !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado())
+                            && !habitacionesBloqueadas.contains(h.getIdHabitacion()))
                     .collect(Collectors.toList());
 
             int solapadasTipo = reservaDAO.contarReservasSolapadasPorTipo(tipo.getIdTipo(), checkin, checkout, null);
@@ -149,8 +165,7 @@ public class ReservaService {
     }
 
     /**
-     * Registra una nueva reserva dentro de una transaccion atomica, validando fechas,
-     * capacidad maxima, disponibilidad sin solapamientos e idempotencia (CU05 / RF06 / RN01-RN03).
+     * Registra una nueva reserva dentro de una transaccion atomica (CU05 / RF06 / RN01-RN03).
      */
     public ReservaDTO crearReserva(ReservaDTO reserva) {
         Preconditions.checkNotNull(reserva, "La reserva no puede ser nula");
@@ -175,26 +190,10 @@ public class ReservaService {
             Preconditions.checkArgument(reserva.getNumeroHuespedes() <= tipo.getCapacidadMaxima(),
                     "La cantidad de huéspedes excede la capacidad máxima de la categoría seleccionada (" + tipo.getCapacidadMaxima() + ").");
 
-            if (reserva.getIdHabitacion() != null && reserva.getIdHabitacion() > 0) {
-                HabitacionDTO hab = habitacionDAO.findById(reserva.getIdHabitacion())
-                        .orElseThrow(() -> new IllegalArgumentException("La habitación seleccionada no existe."));
-                Preconditions.checkState(!"MANTENIMIENTO".equalsIgnoreCase(hab.getEstado()),
-                        "La habitacion seleccionada se encuentra en mantenimiento");
-                if (reservaDAO.existeSolapamientoHabitacion(reserva.getIdHabitacion(),
-                        reserva.getFechaCheckin(), reserva.getFechaCheckout(), null)) {
-                    throw new IllegalStateException("Conflicto de fechas: la habitación seleccionada ya se encuentra reservada en ese rango.");
-                }
-                reserva.setNumeroHabitacion(hab.getNumero());
-            } else {
-                List<HabitacionDTO> operativas = habitacionDAO.findByFiltro("", reserva.getIdTipoHabitacion()).stream()
-                        .filter(h -> !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado()))
-                        .collect(Collectors.toList());
-                int solapadas = reservaDAO.contarReservasSolapadasPorTipo(
-                        reserva.getIdTipoHabitacion(), reserva.getFechaCheckin(), reserva.getFechaCheckout(), null);
-                if (operativas.isEmpty() || solapadas >= operativas.size()) {
-                    throw new IllegalStateException("No hay habitaciones disponibles para esta categoría en las fechas seleccionadas.");
-                }
-            }
+            validarDisponibilidadSinSolapamiento(
+                    reserva.getIdTipoHabitacion(), reserva.getIdHabitacion(),
+                    reserva.getFechaCheckin(), reserva.getFechaCheckout(), null, reserva
+            );
 
             CotizacionDTO cot = calcularCotizacion(
                     reserva.getIdTipoHabitacion(),
@@ -231,6 +230,102 @@ public class ReservaService {
     }
 
     /**
+     * Modifica una reserva existente en estado PENDIENTE o CONFIRMADA, revalidando disponibilidad y tarifa.
+     */
+    public ReservaDTO modificarReserva(int idReserva, int idTipoHabitacion, Integer idHabitacion,
+                                       LocalDate checkin, LocalDate checkout, int numeroHuespedes,
+                                       BigDecimal precioServiciosExtra, boolean solicitaFactura,
+                                       String comentarios, int idActor, boolean esPersonalOperativo) {
+        Preconditions.checkArgument(idReserva > 0, "ID de reserva invalido.");
+        validarFechasNoPasadas(checkin, checkout);
+        Preconditions.checkArgument(numeroHuespedes >= 1, "El número de huéspedes debe ser al menos 1.");
+        Preconditions.checkArgument(idTipoHabitacion > 0, "Debe seleccionar una categoría de habitación válida.");
+
+        return transactionRunner.execute(() -> {
+            ReservaDTO actual = reservaDAO.findById(idReserva)
+                    .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada."));
+
+            if (!esPersonalOperativo && (actual.getIdCliente() == null || actual.getIdCliente() != idActor)) {
+                throw new IllegalStateException("No tiene permisos para modificar reservas de otro cliente.");
+            }
+
+            if (!"PENDIENTE".equalsIgnoreCase(actual.getEstado()) && !"CONFIRMADA".equalsIgnoreCase(actual.getEstado())) {
+                throw new IllegalStateException("Solo se pueden modificar reservas en estado PENDIENTE o CONFIRMADA (actual: " + actual.getEstado() + ").");
+            }
+
+            TipoHabitacionDTO tipo = tipoHabitacionDAO.findById(idTipoHabitacion)
+                    .orElseThrow(() -> new IllegalArgumentException("Categoría de habitación no encontrada."));
+
+            Preconditions.checkArgument(numeroHuespedes <= tipo.getCapacidadMaxima(),
+                    "La cantidad de huéspedes excede la capacidad máxima de la categoría (" + tipo.getCapacidadMaxima() + ").");
+
+            Integer habObjetivo = (idHabitacion != null && idHabitacion > 0) ? idHabitacion : null;
+            validarDisponibilidadSinSolapamiento(idTipoHabitacion, habObjetivo, checkin, checkout, idReserva, actual);
+
+            CotizacionDTO cot = calcularCotizacion(idTipoHabitacion, checkin, checkout, precioServiciosExtra);
+
+            actual.setIdTipoHabitacion(idTipoHabitacion);
+            actual.setNombreTipoHabitacion(cot.getNombreTipoHabitacion());
+            actual.setIdHabitacion(habObjetivo);
+            if (habObjetivo == null) {
+                actual.setNumeroHabitacion("Sin asignar");
+            }
+            actual.setFechaCheckin(checkin);
+            actual.setFechaCheckout(checkout);
+            actual.setNumeroHuespedes(numeroHuespedes);
+            actual.setSolicitaFactura(solicitaFactura);
+            actual.setComentarios(StringUtils.trimToEmpty(comentarios));
+            actual.setPrecioAlojamiento(cot.getSubtotalAlojamiento());
+            actual.setPrecioServiciosExtra(cot.getCargoServiciosExtra());
+            actual.setMontoTotal(cot.getMontoTotal());
+
+            boolean ok = reservaDAO.updateReserva(actual);
+            if (!ok) {
+                throw new IllegalStateException("No se pudo actualizar la reserva en base de datos.");
+            }
+
+            AuditoriaDTO audit = new AuditoriaDTO();
+            audit.setIdUsuario(idActor);
+            audit.setModulo("RESERVAS");
+            audit.setAccion("MODIFICAR_RESERVA");
+            audit.setDescripcion("Reserva " + actual.getCodigoReserva() + " modificada (" + checkin + " al " + checkout + ", Total: S/ " + actual.getMontoTotal() + ")");
+            auditoriaDAO.registrarEvento(audit);
+
+            return actual;
+        });
+    }
+
+    private void validarDisponibilidadSinSolapamiento(int idTipoHabitacion, Integer idHabitacion,
+                                                      LocalDate checkin, LocalDate checkout,
+                                                      Integer excludeReservaId, ReservaDTO target) {
+        if (idHabitacion != null && idHabitacion > 0) {
+            HabitacionDTO hab = habitacionDAO.findById(idHabitacion)
+                    .orElseThrow(() -> new IllegalArgumentException("La habitación seleccionada no existe."));
+            Preconditions.checkState(hab.isActivo(), "La habitación seleccionada se encuentra desactivada.");
+            Preconditions.checkState(!"MANTENIMIENTO".equalsIgnoreCase(hab.getEstado()),
+                    "La habitacion seleccionada se encuentra en mantenimiento");
+            if (bloqueoHabitacionDAO.existeBloqueoEnRango(idHabitacion, checkin, checkout)) {
+                throw new IllegalStateException("La habitación seleccionada tiene un bloqueo programado en esas fechas.");
+            }
+            if (reservaDAO.existeSolapamientoHabitacion(idHabitacion, checkin, checkout, excludeReservaId)) {
+                throw new IllegalStateException("Conflicto de fechas: la habitación seleccionada ya se encuentra reservada en ese rango.");
+            }
+            target.setNumeroHabitacion(hab.getNumero());
+        } else {
+            Set<Integer> bloqueadas = new HashSet<>(bloqueoHabitacionDAO.findHabitacionesBloqueadasEnRango(checkin, checkout));
+            List<HabitacionDTO> operativas = habitacionDAO.findByFiltro("", idTipoHabitacion).stream()
+                    .filter(h -> h.isActivo()
+                            && !"MANTENIMIENTO".equalsIgnoreCase(h.getEstado())
+                            && !bloqueadas.contains(h.getIdHabitacion()))
+                    .collect(Collectors.toList());
+            int solapadas = reservaDAO.contarReservasSolapadasPorTipo(idTipoHabitacion, checkin, checkout, excludeReservaId);
+            if (operativas.isEmpty() || solapadas >= operativas.size()) {
+                throw new IllegalStateException("No hay habitaciones disponibles para esta categoría en las fechas seleccionadas.");
+            }
+        }
+    }
+
+    /**
      * Cancela una reserva activa y registra el evento en auditoria.
      */
     public boolean cancelarReserva(int idReserva, int idUsuario) {
@@ -263,6 +358,11 @@ public class ReservaService {
 
     public List<ReservaDTO> listarPorEstado(String estado) {
         return reservaDAO.findByEstado(estado);
+    }
+
+    public List<ReservaDTO> buscarPorFiltros(String estado, LocalDate desde, LocalDate hasta,
+                                             String textoBusqueda, Integer idCliente) {
+        return reservaDAO.findByFiltros(estado, desde, hasta, textoBusqueda, idCliente);
     }
 
     public BigDecimal obtenerTotalIngresosActivos() {

@@ -14,10 +14,12 @@ public class HabitacionDTO implements Serializable {
     private String estado;
     private BigDecimal precioPorNoche;
     private String observaciones;
+    private boolean activo = true;
 
     public HabitacionDTO() {
         this.estado = "DISPONIBLE";
         this.precioPorNoche = BigDecimal.ZERO;
+        this.activo = true;
     }
 
     public HabitacionDTO(int idHabitacion, int idTipo, String numero, int piso, String tipoNombre, String estado, BigDecimal precioPorNoche, String observaciones) {
@@ -29,6 +31,7 @@ public class HabitacionDTO implements Serializable {
         this.estado = estado;
         this.precioPorNoche = precioPorNoche;
         this.observaciones = observaciones;
+        this.activo = true;
     }
 
     public int getIdHabitacion() { return idHabitacion; }
@@ -47,4 +50,6 @@ public class HabitacionDTO implements Serializable {
     public void setPrecioPorNoche(BigDecimal precioPorNoche) { this.precioPorNoche = precioPorNoche; }
     public String getObservaciones() { return observaciones; }
     public void setObservaciones(String observaciones) { this.observaciones = observaciones; }
+    public boolean isActivo() { return activo; }
+    public void setActivo(boolean activo) { this.activo = activo; }
 }

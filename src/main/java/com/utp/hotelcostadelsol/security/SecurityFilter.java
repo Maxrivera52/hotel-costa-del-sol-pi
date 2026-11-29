@@ -79,6 +79,14 @@ public class SecurityFilter extends HttpFilter {
 
         // 4. Control de Acceso Basado en Roles (RBAC)
         Rol userRol = resolveRol(loggedUser);
+        if (isAdminOnlyPath(path)) {
+            if (userRol != Rol.ROLE_ADMIN) {
+                LOGGER.warn("Acceso denegado RBAC (solo ADMIN) para usuario '{}' ({}) en ruta: {}",
+                        loggedUser.getUsername(), userRol, path);
+                response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
+                return;
+            }
+        }
         if (isRecepcionOrAdminOnlyPath(path)) {
             if (userRol != Rol.ROLE_ADMIN && userRol != Rol.ROLE_RECEPCION) {
                 LOGGER.warn("Acceso denegado RBAC para usuario '{}' ({}) en ruta: {}",
@@ -126,6 +134,11 @@ public class SecurityFilter extends HttpFilter {
             return true;
         }
         return PUBLIC_VIEWS.contains(path);
+    }
+
+    private boolean isAdminOnlyPath(String path) {
+        return "/usuarios.xhtml".equalsIgnoreCase(path) || path.startsWith("/usuarios")
+                || "/reportes.xhtml".equalsIgnoreCase(path) || path.startsWith("/reportes");
     }
 
     private boolean isRecepcionOrAdminOnlyPath(String path) {

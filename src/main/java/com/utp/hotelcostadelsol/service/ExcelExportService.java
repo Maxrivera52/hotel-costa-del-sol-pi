@@ -2,6 +2,9 @@ package com.utp.hotelcostadelsol.service;
 
 import com.google.common.base.Preconditions;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
+import com.utp.hotelcostadelsol.model.dto.PagoDTO;
+import com.utp.hotelcostadelsol.model.dto.ReporteIngresosResumenDTO;
+import com.utp.hotelcostadelsol.model.dto.ReporteOcupacionDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -147,6 +150,103 @@ public class ExcelExportService implements IReporteExportService {
         } catch (IOException e) {
             LOGGER.error("Error al generar archivo Excel de reservas con Apache POI: {}", e.getMessage());
             throw new RuntimeException("Error al exportar reservas a Excel", e);
+        }
+    }
+
+    @Override
+    public byte[] exportarReporteOcupacionExcel(ReporteIngresosResumenDTO reporte) {
+        Preconditions.checkNotNull(reporte, "El reporte consolidado no puede ser nulo");
+
+        try (Workbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+
+            Sheet sheet = workbook.createSheet("Ocupacion por Periodo");
+            CellStyle headerStyle = crearEstiloEncabezado(workbook);
+            CellStyle dataStyle = crearEstiloCeldaDatos(workbook);
+
+            String[] headers = {"Categoría", "Habitaciones Activas", "Noches Disponibles", "Noches Ocupadas", "% Ocupación", "Reservas en Período"};
+            Row headerRow = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            int rowIdx = 1;
+            for (ReporteOcupacionDTO oc : CollectionUtils.emptyIfNull(reporte.getOcupacionPorTipo())) {
+                Row row = sheet.createRow(rowIdx++);
+                crearCelda(row, 0, StringUtils.defaultString(oc.getNombreTipo()), dataStyle);
+                crearCelda(row, 1, String.valueOf(oc.getTotalHabitacionesActivas()), dataStyle);
+                crearCelda(row, 2, String.valueOf(oc.getNochesDisponibles()), dataStyle);
+                crearCelda(row, 3, String.valueOf(oc.getNochesOcupadas()), dataStyle);
+                crearCelda(row, 4, oc.getPorcentajeOcupacion() + " %", dataStyle);
+                crearCelda(row, 5, String.valueOf(oc.getReservasEnPeriodo()), dataStyle);
+            }
+
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+            workbook.write(out);
+            LOGGER.info("Reporte Excel (.xlsx) de ocupacion generado con Apache POI ({} categorias).", rowIdx - 1);
+            return out.toByteArray();
+        } catch (IOException e) {
+            LOGGER.error("Error al generar Excel de ocupacion: {}", e.getMessage());
+            throw new RuntimeException("Error al exportar reporte de ocupacion", e);
+        }
+    }
+
+    @Override
+    public byte[] exportarReporteIngresosPagosExcel(ReporteIngresosResumenDTO reporte) {
+        Preconditions.checkNotNull(reporte, "El reporte consolidado no puede ser nulo");
+
+        try (Workbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+
+            Sheet sheet = workbook.createSheet("Ingresos y Pagos");
+            CellStyle headerStyle = crearEstiloEncabezado(workbook);
+            CellStyle dataStyle = crearEstiloCeldaDatos(workbook);
+            CellStyle currencyStyle = crearEstiloMoneda(workbook);
+
+            String[] headers = {"Fecha Pago", "Código Reserva", "Método de Pago", "N° Operación", "Estado", "Monto Cobrado (S/)"};
+            Row headerRow = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            int rowIdx = 1;
+            BigDecimal totalCobrado = BigDecimal.ZERO;
+            for (PagoDTO p : CollectionUtils.emptyIfNull(reporte.getPagos())) {
+                Row row = sheet.createRow(rowIdx++);
+                crearCelda(row, 0, p.getFechaPagoFormateada(), dataStyle);
+                crearCelda(row, 1, StringUtils.defaultString(p.getCodigoReserva()), dataStyle);
+                crearCelda(row, 2, StringUtils.defaultString(p.getMetodoPago()), dataStyle);
+                crearCelda(row, 3, StringUtils.defaultString(p.getNumeroOperacion()), dataStyle);
+                crearCelda(row, 4, StringUtils.defaultString(p.getEstadoPago()), dataStyle);
+
+                Cell montoCell = row.createCell(5);
+                BigDecimal m = p.getMonto() != null ? p.getMonto() : BigDecimal.ZERO;
+                montoCell.setCellValue(m.doubleValue());
+                montoCell.setCellStyle(currencyStyle);
+                totalCobrado = totalCobrado.add(m);
+            }
+
+            Row totalRow = sheet.createRow(rowIdx);
+            crearCelda(totalRow, 4, "TOTAL COBRADO:", headerStyle);
+            Cell sumCell = totalRow.createCell(5);
+            sumCell.setCellValue(totalCobrado.doubleValue());
+            sumCell.setCellStyle(currencyStyle);
+
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+            workbook.write(out);
+            LOGGER.info("Reporte Excel (.xlsx) de ingresos/pagos generado con Apache POI (Total cobrado S/ {}).", totalCobrado);
+            return out.toByteArray();
+        } catch (IOException e) {
+            LOGGER.error("Error al generar Excel de ingresos y pagos: {}", e.getMessage());
+            throw new RuntimeException("Error al exportar reporte de ingresos y pagos", e);
         }
     }
 

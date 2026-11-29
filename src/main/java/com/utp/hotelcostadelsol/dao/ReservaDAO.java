@@ -156,6 +156,22 @@ public class ReservaDAO implements IReservaDAO {
     }
 
     @Override
+    public List<ReservaDTO> findByFiltros(String estado, LocalDate desde, LocalDate hasta, String textoBusqueda, Integer idCliente) {
+        String cleanEstado = StringUtils.trimToEmpty(estado);
+        String cleanTexto = StringUtils.trimToEmpty(textoBusqueda);
+
+        return findAll().stream()
+                .filter(r -> cleanEstado.isEmpty() || StringUtils.equalsIgnoreCase(r.getEstado(), cleanEstado))
+                .filter(r -> idCliente == null || idCliente <= 0 || (r.getIdCliente() != null && r.getIdCliente().equals(idCliente)))
+                .filter(r -> desde == null || (r.getFechaCheckout() != null && !r.getFechaCheckout().isBefore(desde)))
+                .filter(r -> hasta == null || (r.getFechaCheckin() != null && !r.getFechaCheckin().isAfter(hasta)))
+                .filter(r -> cleanTexto.isEmpty()
+                        || StringUtils.containsIgnoreCase(r.getCodigoReserva(), cleanTexto)
+                        || StringUtils.containsIgnoreCase(r.getNombreCliente(), cleanTexto))
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public boolean existeSolapamientoHabitacion(int idHabitacion, LocalDate checkin, LocalDate checkout, Integer excludeReservaId) {
         Preconditions.checkNotNull(checkin, "Fecha check-in requerida");
         Preconditions.checkNotNull(checkout, "Fecha check-out requerida");
@@ -344,6 +360,60 @@ public class ReservaDAO implements IReservaDAO {
         } catch (SQLException e) {
             LOGGER.error("Error al guardar reserva {}: {}", reserva.getCodigoReserva(), e.getMessage());
             throw new RuntimeException("Error al guardar la reserva en base de datos", e);
+        }
+    }
+
+    @Override
+    public boolean updateReserva(ReservaDTO reserva) {
+        Preconditions.checkNotNull(reserva, "ReservaDTO requerido");
+        Preconditions.checkArgument(reserva.getIdReserva() != null && reserva.getIdReserva() > 0, "ID de reserva invalido");
+
+        if (!DatabaseConfig.isDbAvailable()) {
+            for (ReservaDTO r : MOCK_RESERVAS) {
+                if (r.getIdReserva() != null && r.getIdReserva().equals(reserva.getIdReserva())) {
+                    r.setIdTipoHabitacion(reserva.getIdTipoHabitacion());
+                    r.setNombreTipoHabitacion(reserva.getNombreTipoHabitacion());
+                    r.setIdHabitacion(reserva.getIdHabitacion());
+                    r.setNumeroHabitacion(StringUtils.defaultIfBlank(reserva.getNumeroHabitacion(), "Sin asignar"));
+                    r.setFechaCheckin(reserva.getFechaCheckin());
+                    r.setFechaCheckout(reserva.getFechaCheckout());
+                    r.setNumeroHuespedes(reserva.getNumeroHuespedes());
+                    r.setSolicitaFactura(reserva.getSolicitaFactura());
+                    r.setComentarios(reserva.getComentarios());
+                    r.setPrecioAlojamiento(reserva.getPrecioAlojamiento());
+                    r.setPrecioServiciosExtra(reserva.getPrecioServiciosExtra());
+                    r.setMontoTotal(reserva.getMontoTotal());
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        String sql = "UPDATE reservas SET id_tipo_habitacion = ?, id_habitacion = ?, fecha_checkin = ?, fecha_checkout = ?, " +
+                     "numero_huespedes = ?, solicita_factura = ?, comentarios = ?, " +
+                     "precio_alojamiento = ?, precio_servicios_extra = ?, monto_total = ? " +
+                     "WHERE id_reserva = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, reserva.getIdTipoHabitacion());
+            if (reserva.getIdHabitacion() != null && reserva.getIdHabitacion() > 0) {
+                ps.setInt(2, reserva.getIdHabitacion());
+            } else {
+                ps.setNull(2, Types.INTEGER);
+            }
+            ps.setDate(3, Date.valueOf(reserva.getFechaCheckin()));
+            ps.setDate(4, Date.valueOf(reserva.getFechaCheckout()));
+            ps.setInt(5, reserva.getNumeroHuespedes() != null ? reserva.getNumeroHuespedes() : 1);
+            ps.setBoolean(6, Boolean.TRUE.equals(reserva.getSolicitaFactura()));
+            ps.setString(7, StringUtils.trimToEmpty(reserva.getComentarios()));
+            ps.setBigDecimal(8, reserva.getPrecioAlojamiento());
+            ps.setBigDecimal(9, reserva.getPrecioServiciosExtra() != null ? reserva.getPrecioServiciosExtra() : BigDecimal.ZERO);
+            ps.setBigDecimal(10, reserva.getMontoTotal());
+            ps.setInt(11, reserva.getIdReserva());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.error("Error SQL al actualizar reserva ID={}: {}", reserva.getIdReserva(), e.getMessage());
+            return false;
         }
     }
 

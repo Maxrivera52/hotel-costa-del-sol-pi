@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS pagos CASCADE;
 DROP TABLE IF EXISTS huespedes_estancia CASCADE;
 DROP TABLE IF EXISTS estancias CASCADE;
 DROP TABLE IF EXISTS reservas CASCADE;
+DROP TABLE IF EXISTS bloqueos_habitacion CASCADE;
 DROP TABLE IF EXISTS habitaciones CASCADE;
 DROP TABLE IF EXISTS tipos_habitacion CASCADE;
 DROP TABLE IF EXISTS usuarios CASCADE;
@@ -57,7 +58,20 @@ CREATE TABLE habitaciones (
     piso INT NOT NULL,
     estado VARCHAR(20) NOT NULL DEFAULT 'DISPONIBLE',
     precio_por_noche NUMERIC(10,2) NOT NULL,
-    observaciones VARCHAR(255)
+    observaciones VARCHAR(255),
+    activo BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- 4.1. Bloqueos programados de habitaciones
+CREATE TABLE bloqueos_habitacion (
+    id_bloqueo SERIAL PRIMARY KEY,
+    id_habitacion INT NOT NULL REFERENCES habitaciones(id_habitacion) ON DELETE CASCADE,
+    fecha_inicio DATE NOT NULL,
+    fecha_fin DATE NOT NULL,
+    motivo VARCHAR(255) NOT NULL,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    id_usuario_registro INT REFERENCES usuarios(id_usuario),
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 5. Reservas
@@ -131,6 +145,7 @@ CREATE TABLE auditoria (
 CREATE INDEX idx_reservas_hab_fechas ON reservas (id_habitacion, estado, fecha_checkin, fecha_checkout);
 CREATE INDEX idx_reservas_tipo_fechas ON reservas (id_tipo_habitacion, estado, fecha_checkin, fecha_checkout);
 CREATE INDEX idx_pagos_operacion ON pagos (numero_operacion);
+CREATE INDEX idx_bloqueos_hab_fechas ON bloqueos_habitacion (id_habitacion, activo, fecha_inicio, fecha_fin);
 
 -- ============================================================================
 -- Datos Iniciales (Seed Data)
@@ -164,6 +179,9 @@ INSERT INTO habitaciones (id_tipo, numero, piso, estado, precio_por_noche, obser
 (4, '401', 4, 'OCUPADA', 320.00, 'Suite Junior ocupada por reserva ejecutiva'),
 (4, '402', 4, 'DISPONIBLE', 320.00, 'Equipada con hidromasaje'),
 (5, '501', 5, 'DISPONIBLE', 550.00, 'Suite Presidencial con terraza VIP');
+
+INSERT INTO bloqueos_habitacion (id_habitacion, fecha_inicio, fecha_fin, motivo, activo, id_usuario_registro) VALUES
+(4, CURRENT_DATE + 10, CURRENT_DATE + 12, 'Mantenimiento preventivo programado de aire acondicionado', TRUE, 1);
 
 INSERT INTO reservas (codigo_reserva, id_cliente, id_tipo_habitacion, id_habitacion, fecha_checkin, fecha_checkout, numero_huespedes, solicita_factura, comentarios, precio_alojamiento, precio_servicios_extra, monto_total, estado, origen) VALUES
 ('WYN-2026-A102BC', 3, 1, 2, CURRENT_DATE - 1, CURRENT_DATE + 1, 1, TRUE, 'Viaje corporativo ejecutivo', 240.00, 0.00, 240.00, 'CHECK_IN', 'WEB'),

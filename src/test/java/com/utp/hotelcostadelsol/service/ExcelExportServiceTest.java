@@ -1,6 +1,9 @@
 package com.utp.hotelcostadelsol.service;
 
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
+import com.utp.hotelcostadelsol.model.dto.PagoDTO;
+import com.utp.hotelcostadelsol.model.dto.ReporteIngresosResumenDTO;
+import com.utp.hotelcostadelsol.model.dto.ReporteOcupacionDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -11,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -65,6 +69,34 @@ class ExcelExportServiceTest {
             assertEquals("WYN-2026-TEST01", sheet.getRow(1).getCell(0).getStringCellValue());
             assertEquals("TOTAL ACTIVO:", sheet.getRow(2).getCell(7).getStringCellValue());
             assertEquals(360.00, sheet.getRow(2).getCell(8).getNumericCellValue(), 0.01);
+        }
+    }
+
+    @Test
+    @DisplayName("Debe generar archivos .xlsx validos para Ocupacion e Ingresos/Pagos por periodo")
+    void shouldGenerateOccupancyAndPaymentsExcelWorkbooks() throws Exception {
+        ReporteIngresosResumenDTO resumen = new ReporteIngresosResumenDTO();
+        resumen.setOcupacionPorTipo(List.of(
+                new ReporteOcupacionDTO(1, "Simple", 2, 20, 5, new BigDecimal("25.00"), 1)
+        ));
+        resumen.setPagos(List.of(
+                new PagoDTO(1, 1, "WYN-1", new BigDecimal("300.00"), "YAPE_PLIN", "YP-1",
+                        "V.pdf", "VERIFICADO", 2, LocalDateTime.now())
+        ));
+
+        byte[] ocBytes = exportService.exportarReporteOcupacionExcel(resumen);
+        try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(ocBytes))) {
+            Sheet sheet = wb.getSheet("Ocupacion por Periodo");
+            assertNotNull(sheet);
+            assertEquals("Simple", sheet.getRow(1).getCell(0).getStringCellValue());
+        }
+
+        byte[] pagBytes = exportService.exportarReporteIngresosPagosExcel(resumen);
+        try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(pagBytes))) {
+            Sheet sheet = wb.getSheet("Ingresos y Pagos");
+            assertNotNull(sheet);
+            assertEquals("TOTAL COBRADO:", sheet.getRow(2).getCell(4).getStringCellValue());
+            assertEquals(300.00, sheet.getRow(2).getCell(5).getNumericCellValue(), 0.01);
         }
     }
 }

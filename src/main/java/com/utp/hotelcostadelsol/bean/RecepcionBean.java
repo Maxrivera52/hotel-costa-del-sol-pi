@@ -1,5 +1,7 @@
 package com.utp.hotelcostadelsol.bean;
 
+import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
+import com.utp.hotelcostadelsol.dao.UsuarioDAO;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
@@ -7,11 +9,14 @@ import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
+import com.utp.hotelcostadelsol.service.ComprobantePdfService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
+import com.utp.hotelcostadelsol.service.IComprobantePdfService;
 import com.utp.hotelcostadelsol.service.RecepcionService;
 import com.utp.hotelcostadelsol.service.ReservaService;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
+import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
@@ -19,6 +24,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.OutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -63,9 +69,16 @@ public class RecepcionBean implements Serializable {
     private String metodoPago = "TARJETA_CREDITO";
     private String numeroOperacion;
 
+    // Datos opcionales para Factura PDF
+    private String facturaRuc;
+    private String facturaRazonSocial;
+    private String facturaDireccion;
+
     private final RecepcionService recepcionService = new RecepcionService();
     private final ReservaService reservaService = new ReservaService();
     private final HabitacionService habitacionService = new HabitacionService();
+    private final IComprobantePdfService pdfService = new ComprobantePdfService();
+    private final IUsuarioDAO usuarioDAO = new UsuarioDAO();
 
     @PostConstruct
     public void init() {
@@ -212,6 +225,40 @@ public class RecepcionBean implements Serializable {
                 .collect(Collectors.joining(", "));
     }
 
+    public void descargarComprobantePdf(PagoDTO pag, boolean esFactura) {
+        if (pag == null || pag.getIdReserva() == null) {
+            return;
+        }
+        try {
+            ReservaDTO res = reservaService.listarTodas().stream()
+                    .filter(r -> r.getIdReserva() != null && r.getIdReserva().equals(pag.getIdReserva()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada."));
+            UsuarioDTO cliente = res.getIdCliente() != null ? usuarioDAO.findById(res.getIdCliente()).orElse(null) : null;
+            List<PagoDTO> pagos = recepcionService.listarPagosPorReserva(res.getIdReserva());
+            EstanciaDTO est = recepcionService.buscarEstanciaPorReserva(res.getIdReserva()).orElse(null);
+
+            byte[] pdf = pdfService.generarComprobantePdf(
+                    res, cliente, pagos, est, esFactura, facturaRuc, facturaRazonSocial, facturaDireccion
+            );
+            String prefix = esFactura ? "Factura_" : "Boleta_";
+            FacesContext fc = FacesContext.getCurrentInstance();
+            ExternalContext ec = fc.getExternalContext();
+            ec.responseReset();
+            ec.setResponseContentType("application/pdf");
+            ec.setResponseContentLength(pdf.length);
+            ec.setResponseHeader("Content-Disposition", "attachment; filename=\"" + prefix + res.getCodigoReserva() + ".pdf\"");
+            try (OutputStream out = ec.getResponseOutputStream()) {
+                out.write(pdf);
+                out.flush();
+            }
+            fc.responseComplete();
+        } catch (Exception e) {
+            FacesContext.getCurrentInstance().addMessage(null,
+                    new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error Comprobante PDF", e.getMessage()));
+        }
+    }
+
     private int obtenerIdActor() {
         FacesContext fc = FacesContext.getCurrentInstance();
         if (fc != null && fc.getExternalContext() != null) {
@@ -257,4 +304,10 @@ public class RecepcionBean implements Serializable {
     public void setMetodoPago(String metodoPago) { this.metodoPago = metodoPago; }
     public String getNumeroOperacion() { return numeroOperacion; }
     public void setNumeroOperacion(String numeroOperacion) { this.numeroOperacion = numeroOperacion; }
+    public String getFacturaRuc() { return facturaRuc; }
+    public void setFacturaRuc(String facturaRuc) { this.facturaRuc = facturaRuc; }
+    public String getFacturaRazonSocial() { return facturaRazonSocial; }
+    public void setFacturaRazonSocial(String facturaRazonSocial) { this.facturaRazonSocial = facturaRazonSocial; }
+    public String getFacturaDireccion() { return facturaDireccion; }
+    public void setFacturaDireccion(String facturaDireccion) { this.facturaDireccion = facturaDireccion; }
 }

@@ -17,9 +17,15 @@ public interface IHabitacionDAO {
 
     List<HabitacionDTO> findByFiltro(String estado, Integer idTipo);
 
+    boolean existsByNumero(String numero, Integer excludeIdHabitacion);
+
     boolean save(HabitacionDTO habitacion);
 
+    boolean update(HabitacionDTO habitacion);
+
     boolean updateEstado(int idHabitacion, String nuevoEstado);
+
+    boolean updateActivo(int idHabitacion, boolean activo);
 
     Map<String, Integer> contarPorEstado();
 }

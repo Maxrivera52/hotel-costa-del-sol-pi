@@ -274,6 +274,14 @@ public class RecepcionService {
         return pagoDAO.findAll();
     }
 
+    public List<PagoDTO> listarPagosPorReserva(int idReserva) {
+        return pagoDAO.findByReserva(idReserva);
+    }
+
+    public Optional<EstanciaDTO> buscarEstanciaPorReserva(int idReserva) {
+        return estanciaDAO.findByReserva(idReserva);
+    }
+
     public List<HuespedEstanciaDTO> listarHuespedesPorReserva(int idReserva) {
         return huespedEstanciaDAO.findByReserva(idReserva);
     }
