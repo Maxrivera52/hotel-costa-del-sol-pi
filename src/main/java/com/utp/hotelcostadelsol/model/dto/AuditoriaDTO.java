@@ -22,7 +22,6 @@ public class AuditoriaDTO implements Serializable {
 
     public AuditoriaDTO() {
         this.fechaHora = LocalDateTime.now();
-        this.ipAddress = "127.0.0.1";
     }
 
     public AuditoriaDTO(int idAuditoria, Integer idUsuario, String username, String modulo,

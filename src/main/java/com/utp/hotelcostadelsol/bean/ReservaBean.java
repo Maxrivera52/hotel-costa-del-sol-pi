@@ -8,10 +8,14 @@ import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
+import com.utp.hotelcostadelsol.model.dto.PaqueteDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
+import com.utp.hotelcostadelsol.model.dto.ReservaServicioDetalleDTO;
+import com.utp.hotelcostadelsol.model.dto.ServicioAdicionalDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.Rol;
+import com.utp.hotelcostadelsol.service.CatalogoComercialService;
 import com.utp.hotelcostadelsol.service.ComprobantePdfService;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
@@ -51,6 +55,9 @@ public class ReservaBean implements Serializable {
     private List<ReservaDTO> listaReservas;
     private List<TipoHabitacionDTO> listaTipos;
     private List<HabitacionDTO> habitacionesDisponibles;
+    private List<PaqueteDTO> listaPaquetes;
+    private List<ServicioAdicionalDTO> listaServiciosAdicionales;
+    private List<String> serviciosSeleccionadosIds = new ArrayList<>();
 
     // Buscador de disponibilidad (CU04)
     private String busquedaCheckinStr;
@@ -80,6 +87,7 @@ public class ReservaBean implements Serializable {
     private ReservaDTO reservaDetalle;
     private List<PagoDTO> pagosDetalle = new ArrayList<>();
     private List<HuespedEstanciaDTO> huespedesDetalle = new ArrayList<>();
+    private List<ReservaServicioDetalleDTO> serviciosDetalle = new ArrayList<>();
 
     private int totalReservas;
     private int pendientes;
@@ -90,6 +98,7 @@ public class ReservaBean implements Serializable {
     private final ReservaService reservaService = new ReservaService();
     private final HabitacionService habitacionService = new HabitacionService();
     private final RecepcionService recepcionService = new RecepcionService();
+    private final CatalogoComercialService catalogoService = new CatalogoComercialService();
     private final IReporteExportService exportService = new ExcelExportService();
     private final IComprobantePdfService pdfService = new ComprobantePdfService();
     private final IUsuarioDAO usuarioDAO = new UsuarioDAO();
@@ -100,12 +109,31 @@ public class ReservaBean implements Serializable {
         this.busquedaCheckoutStr = LocalDate.now().plusDays(3).toString();
         this.busquedaHuespedes = 1;
         reiniciarFormulario();
+        preseleccionarPaqueteDesdeUrl();
         cargarDatos();
+    }
+
+    private void preseleccionarPaqueteDesdeUrl() {
+        FacesContext fc = FacesContext.getCurrentInstance();
+        if (fc == null || fc.getExternalContext() == null) {
+            return;
+        }
+        String raw = fc.getExternalContext().getRequestParameterMap().get("paquete");
+        if (StringUtils.isNotBlank(raw)) {
+            try {
+                int idPaq = Integer.parseInt(raw.trim());
+                if (idPaq > 0) {
+                    this.nuevaReserva.setIdPaquete(idPaq);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
     }
 
     private void reiniciarFormulario() {
         this.nuevaReserva = new ReservaDTO();
         this.nuevaReserva.setClaveIdempotencia(UUID.randomUUID().toString());
+        this.serviciosSeleccionadosIds = new ArrayList<>();
         UsuarioDTO sesion = obtenerUsuarioSesion();
         if (sesion != null && esRolCliente(sesion)) {
             this.nuevaReserva.setIdCliente(sesion.getIdUsuario());
@@ -151,6 +179,8 @@ public class ReservaBean implements Serializable {
 
         this.listaTipos = habitacionService.listarTipos();
         this.habitacionesDisponibles = habitacionService.listarDisponibles();
+        this.listaPaquetes = catalogoService.listarPaquetes();
+        this.listaServiciosAdicionales = catalogoService.listarServiciosAdicionales();
 
         Map<String, Integer> stats = reservaService.contarPorEstado();
         this.totalReservas = stats.getOrDefault("TOTAL", 0);
@@ -201,8 +231,13 @@ public class ReservaBean implements Serializable {
         try {
             LocalDate ci = LocalDate.parse(StringUtils.trimToEmpty(fechaCheckinStr));
             LocalDate co = LocalDate.parse(StringUtils.trimToEmpty(fechaCheckoutStr));
+            BigDecimal totalExtras = reservaService.calcularCargoExtrasCatalogo(
+                    nuevaReserva.getIdPaquete(),
+                    parseServiciosSeleccionados(),
+                    nuevaReserva.getPrecioServiciosExtra()
+            );
             this.cotizacionActual = reservaService.calcularCotizacion(
-                    nuevaReserva.getIdTipoHabitacion(), ci, co, nuevaReserva.getPrecioServiciosExtra()
+                    nuevaReserva.getIdTipoHabitacion(), ci, co, totalExtras
             );
             agregarMensaje(FacesMessage.SEVERITY_INFO, "Cotización Calculada",
                     "Estancia de " + cotizacionActual.getNoches() + " noche(s) - Total estimado: S/ " + cotizacionActual.getMontoTotal());
@@ -226,7 +261,7 @@ public class ReservaBean implements Serializable {
                 nuevaReserva.setIdHabitacion(null);
             }
 
-            ReservaDTO creada = reservaService.crearReserva(nuevaReserva);
+            ReservaDTO creada = reservaService.crearReservaConServicios(nuevaReserva, parseServiciosSeleccionados());
             agregarMensaje(FacesMessage.SEVERITY_INFO, "Reserva Registrada",
                     "Código generado: " + creada.getCodigoReserva() + " por S/ " + creada.getMontoTotal());
 
@@ -236,6 +271,24 @@ public class ReservaBean implements Serializable {
             LOGGER.warn("Error de validacion al crear reserva: {}", e.getMessage());
             agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error de Validación", e.getMessage());
         }
+    }
+
+    private List<Integer> parseServiciosSeleccionados() {
+        List<Integer> ids = new ArrayList<>();
+        if (serviciosSeleccionadosIds != null) {
+            for (String raw : serviciosSeleccionadosIds) {
+                if (StringUtils.isNotBlank(raw)) {
+                    try {
+                        int val = Integer.parseInt(raw.trim());
+                        if (val > 0) {
+                            ids.add(val);
+                        }
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        return ids;
     }
 
     public void seleccionarParaEditar(ReservaDTO res) {
@@ -308,12 +361,14 @@ public class ReservaBean implements Serializable {
         this.reservaDetalle = res;
         this.pagosDetalle = recepcionService.listarPagosPorReserva(res.getIdReserva());
         this.huespedesDetalle = recepcionService.listarHuespedesPorReserva(res.getIdReserva());
+        this.serviciosDetalle = reservaService.listarServiciosDeReserva(res.getIdReserva());
     }
 
     public void cerrarDetalle() {
         this.reservaDetalle = null;
         this.pagosDetalle = new ArrayList<>();
         this.huespedesDetalle = new ArrayList<>();
+        this.serviciosDetalle = new ArrayList<>();
     }
 
     public void descargarVoucherPdf(ReservaDTO res) {
@@ -460,6 +515,11 @@ public class ReservaBean implements Serializable {
     public List<ReservaDTO> getListaReservas() { return listaReservas; }
     public List<TipoHabitacionDTO> getListaTipos() { return listaTipos; }
     public List<HabitacionDTO> getHabitacionesDisponibles() { return habitacionesDisponibles; }
+    public List<PaqueteDTO> getListaPaquetes() { return listaPaquetes; }
+    public List<ServicioAdicionalDTO> getListaServiciosAdicionales() { return listaServiciosAdicionales; }
+    public List<String> getServiciosSeleccionadosIds() { return serviciosSeleccionadosIds; }
+    public void setServiciosSeleccionadosIds(List<String> serviciosSeleccionadosIds) { this.serviciosSeleccionadosIds = serviciosSeleccionadosIds; }
+    public List<ReservaServicioDetalleDTO> getServiciosDetalle() { return serviciosDetalle; }
     public String getBusquedaCheckinStr() { return busquedaCheckinStr; }
     public void setBusquedaCheckinStr(String busquedaCheckinStr) { this.busquedaCheckinStr = busquedaCheckinStr; }
     public String getBusquedaCheckoutStr() { return busquedaCheckoutStr; }

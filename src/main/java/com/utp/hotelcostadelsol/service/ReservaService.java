@@ -10,15 +10,24 @@ import com.utp.hotelcostadelsol.dao.HabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
 import com.utp.hotelcostadelsol.dao.IBloqueoHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IHabitacionDAO;
+import com.utp.hotelcostadelsol.dao.IPaqueteDAO;
 import com.utp.hotelcostadelsol.dao.IReservaDAO;
+import com.utp.hotelcostadelsol.dao.IReservaServicioDetalleDAO;
+import com.utp.hotelcostadelsol.dao.IServicioAdicionalDAO;
 import com.utp.hotelcostadelsol.dao.ITipoHabitacionDAO;
+import com.utp.hotelcostadelsol.dao.PaqueteDAO;
 import com.utp.hotelcostadelsol.dao.ReservaDAO;
+import com.utp.hotelcostadelsol.dao.ReservaServicioDetalleDAO;
+import com.utp.hotelcostadelsol.dao.ServicioAdicionalDAO;
 import com.utp.hotelcostadelsol.dao.TipoHabitacionDAO;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.CotizacionDTO;
 import com.utp.hotelcostadelsol.model.dto.DisponibilidadDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
+import com.utp.hotelcostadelsol.model.dto.PaqueteDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
+import com.utp.hotelcostadelsol.model.dto.ReservaServicioDetalleDTO;
+import com.utp.hotelcostadelsol.model.dto.ServicioAdicionalDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -49,34 +58,54 @@ public class ReservaService {
     private final IHabitacionDAO habitacionDAO;
     private final IAuditoriaDAO auditoriaDAO;
     private final IBloqueoHabitacionDAO bloqueoHabitacionDAO;
+    private final IPaqueteDAO paqueteDAO;
+    private final IServicioAdicionalDAO servicioAdicionalDAO;
+    private final IReservaServicioDetalleDAO reservaServicioDetalleDAO;
     private final TransactionRunner transactionRunner;
 
     public ReservaService() {
         this(new ReservaDAO(), new TipoHabitacionDAO(), new HabitacionDAO(), new AuditoriaDAO(),
-                new BloqueoHabitacionDAO(), DatabaseConfig::executeInTransaction);
+                new BloqueoHabitacionDAO(), new PaqueteDAO(), new ServicioAdicionalDAO(),
+                new ReservaServicioDetalleDAO(), DatabaseConfig::executeInTransaction);
     }
 
     public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
                           IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO) {
         this(reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO,
-                new BloqueoHabitacionDAO(), TransactionRunner::directExecute);
+                new BloqueoHabitacionDAO(), new PaqueteDAO(), new ServicioAdicionalDAO(),
+                new ReservaServicioDetalleDAO(), TransactionRunner::directExecute);
     }
 
     public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
                           IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO,
                           TransactionRunner transactionRunner) {
         this(reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO,
-                new BloqueoHabitacionDAO(), transactionRunner);
+                new BloqueoHabitacionDAO(), new PaqueteDAO(), new ServicioAdicionalDAO(),
+                new ReservaServicioDetalleDAO(), transactionRunner);
     }
 
     public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
                           IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO,
                           IBloqueoHabitacionDAO bloqueoHabitacionDAO, TransactionRunner transactionRunner) {
+        this(reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO,
+                bloqueoHabitacionDAO, new PaqueteDAO(), new ServicioAdicionalDAO(),
+                new ReservaServicioDetalleDAO(), transactionRunner);
+    }
+
+    public ReservaService(IReservaDAO reservaDAO, ITipoHabitacionDAO tipoHabitacionDAO,
+                          IHabitacionDAO habitacionDAO, IAuditoriaDAO auditoriaDAO,
+                          IBloqueoHabitacionDAO bloqueoHabitacionDAO, IPaqueteDAO paqueteDAO,
+                          IServicioAdicionalDAO servicioAdicionalDAO,
+                          IReservaServicioDetalleDAO reservaServicioDetalleDAO,
+                          TransactionRunner transactionRunner) {
         this.reservaDAO = Preconditions.checkNotNull(reservaDAO, "IReservaDAO requerido");
         this.tipoHabitacionDAO = Preconditions.checkNotNull(tipoHabitacionDAO, "ITipoHabitacionDAO requerido");
         this.habitacionDAO = Preconditions.checkNotNull(habitacionDAO, "IHabitacionDAO requerido");
         this.auditoriaDAO = Preconditions.checkNotNull(auditoriaDAO, "IAuditoriaDAO requerido");
         this.bloqueoHabitacionDAO = Preconditions.checkNotNull(bloqueoHabitacionDAO, "IBloqueoHabitacionDAO requerido");
+        this.paqueteDAO = Preconditions.checkNotNull(paqueteDAO, "IPaqueteDAO requerido");
+        this.servicioAdicionalDAO = Preconditions.checkNotNull(servicioAdicionalDAO, "IServicioAdicionalDAO requerido");
+        this.reservaServicioDetalleDAO = Preconditions.checkNotNull(reservaServicioDetalleDAO, "IReservaServicioDetalleDAO requerido");
         this.transactionRunner = Preconditions.checkNotNull(transactionRunner, "TransactionRunner requerido");
     }
 
@@ -165,9 +194,43 @@ public class ReservaService {
     }
 
     /**
+     * Calcula el cargo combinado de paquete especial (si aplica), servicios adicionales del catalogo y extras manuales.
+     */
+    public BigDecimal calcularCargoExtrasCatalogo(Integer idPaquete, List<Integer> idsServicios, BigDecimal cargoManual) {
+        BigDecimal totalExtras = (cargoManual != null && cargoManual.compareTo(BigDecimal.ZERO) > 0)
+                ? cargoManual : BigDecimal.ZERO;
+
+        if (idPaquete != null && idPaquete > 0) {
+            Optional<PaqueteDTO> paq = paqueteDAO.findById(idPaquete);
+            if (paq.isPresent() && paq.get().getPrecio() != null) {
+                totalExtras = totalExtras.add(paq.get().getPrecio());
+            }
+        }
+
+        if (idsServicios != null && !idsServicios.isEmpty()) {
+            for (Integer idSrv : idsServicios) {
+                if (idSrv != null && idSrv > 0) {
+                    Optional<ServicioAdicionalDTO> srv = servicioAdicionalDAO.findById(idSrv);
+                    if (srv.isPresent() && srv.get().getPrecio() != null) {
+                        totalExtras = totalExtras.add(srv.get().getPrecio());
+                    }
+                }
+            }
+        }
+        return totalExtras;
+    }
+
+    /**
      * Registra una nueva reserva dentro de una transaccion atomica (CU05 / RF06 / RN01-RN03).
      */
     public ReservaDTO crearReserva(ReservaDTO reserva) {
+        return crearReservaConServicios(reserva, List.of());
+    }
+
+    /**
+     * Registra una nueva reserva junto con su paquete comercial opcional y detalle de servicios adicionales.
+     */
+    public ReservaDTO crearReservaConServicios(ReservaDTO reserva, List<Integer> idsServicios) {
         Preconditions.checkNotNull(reserva, "La reserva no puede ser nula");
         validarFechasNoPasadas(reserva.getFechaCheckin(), reserva.getFechaCheckout());
         Preconditions.checkArgument(reserva.getNumeroHuespedes() != null && reserva.getNumeroHuespedes() >= 1,
@@ -195,11 +258,39 @@ public class ReservaService {
                     reserva.getFechaCheckin(), reserva.getFechaCheckout(), null, reserva
             );
 
+            List<ServicioAdicionalDTO> serviciosContratados = new ArrayList<>();
+            BigDecimal montoServicios = BigDecimal.ZERO;
+            if (idsServicios != null && !idsServicios.isEmpty()) {
+                for (Integer idSrv : idsServicios) {
+                    if (idSrv != null && idSrv > 0) {
+                        ServicioAdicionalDTO srv = servicioAdicionalDAO.findById(idSrv)
+                                .orElseThrow(() -> new IllegalArgumentException("Servicio adicional no encontrado con ID: " + idSrv));
+                        serviciosContratados.add(srv);
+                        montoServicios = montoServicios.add(srv.getPrecio() != null ? srv.getPrecio() : BigDecimal.ZERO);
+                    }
+                }
+            }
+
+            BigDecimal montoPaquete = BigDecimal.ZERO;
+            if (reserva.getIdPaquete() != null && reserva.getIdPaquete() > 0) {
+                PaqueteDTO paquete = paqueteDAO.findById(reserva.getIdPaquete())
+                        .orElseThrow(() -> new IllegalArgumentException("Paquete comercial no encontrado con ID: " + reserva.getIdPaquete()));
+                reserva.setTituloPaquete(paquete.getTitulo());
+                montoPaquete = paquete.getPrecio() != null ? paquete.getPrecio() : BigDecimal.ZERO;
+            } else {
+                reserva.setIdPaquete(null);
+                reserva.setTituloPaquete(null);
+            }
+
+            BigDecimal extraManual = (reserva.getPrecioServiciosExtra() != null && reserva.getPrecioServiciosExtra().compareTo(BigDecimal.ZERO) > 0)
+                    ? reserva.getPrecioServiciosExtra() : BigDecimal.ZERO;
+            BigDecimal extrasTotales = extraManual.add(montoPaquete).add(montoServicios);
+
             CotizacionDTO cot = calcularCotizacion(
                     reserva.getIdTipoHabitacion(),
                     reserva.getFechaCheckin(),
                     reserva.getFechaCheckout(),
-                    reserva.getPrecioServiciosExtra()
+                    extrasTotales
             );
 
             reserva.setNombreTipoHabitacion(cot.getNombreTipoHabitacion());
@@ -218,15 +309,27 @@ public class ReservaService {
 
             ReservaDTO guardada = reservaDAO.save(reserva);
 
+            for (ServicioAdicionalDTO srv : serviciosContratados) {
+                BigDecimal precioUnit = srv.getPrecio() != null ? srv.getPrecio() : BigDecimal.ZERO;
+                reservaServicioDetalleDAO.save(new ReservaServicioDetalleDTO(
+                        null, guardada.getIdReserva(), srv.getIdServicio(), srv.getNombre(), 1, precioUnit, precioUnit
+                ));
+            }
+
             AuditoriaDTO audit = new AuditoriaDTO();
             audit.setIdUsuario(guardada.getIdCliente());
             audit.setModulo("RESERVAS");
             audit.setAccion("CREAR_RESERVA");
-            audit.setDescripcion("Reserva " + guardada.getCodigoReserva() + " registrada por S/ " + guardada.getMontoTotal());
+            audit.setDescripcion("Reserva " + guardada.getCodigoReserva() + " registrada por S/ " + guardada.getMontoTotal()
+                    + (guardada.getTituloPaquete() != null ? " (Paquete: " + guardada.getTituloPaquete() + ")" : ""));
             auditoriaDAO.registrarEvento(audit);
 
             return guardada;
         });
+    }
+
+    public List<ReservaServicioDetalleDTO> listarServiciosDeReserva(int idReserva) {
+        return reservaServicioDetalleDAO.findByReserva(idReserva);
     }
 
     /**

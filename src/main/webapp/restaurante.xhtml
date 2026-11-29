@@ -1,0 +1,142 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                template="/WEB-INF/templates/layout.xhtml">
+
+    <ui:define name="title">Hotel Wyndham Costa del Sol Chiclayo - Restaurante Paprika</ui:define>
+
+    <ui:define name="fullWidthContent">
+        <!-- Banner Restaurante Paprika -->
+        <section class="py-5 text-white text-center" style="background: linear-gradient(135deg, #1e2a3a 0%, #2d3e52 100%);">
+            <div class="container py-2">
+                <span class="badge px-3 py-2 mb-2 fw-bold" style="background-color: #c7a44b; color: #1e2a3a;">GASTRONOMÍA NORTEÑA E INTERNACIONAL</span>
+                <h1 class="fw-bold display-6 mb-2" style="color: #f9e7c2;">Restaurante Paprika</h1>
+                <p class="lead mb-0 text-light opacity-75 mx-auto" style="max-width: 720px;">
+                    Desayunos buffet, almuerzos ejecutivos y cenas a la carta preparados al momento con sabores auténticos de Lambayeque.
+                </p>
+            </div>
+        </section>
+
+        <div class="container py-5">
+            <!-- Filtros JSF por Categoría -->
+            <h:form id="formFiltroCarta" styleClass="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                <h:commandButton value="Todos los Platos" action="#{restauranteBean.filtrarCategoria('todos')}"
+                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'todos' ? 'btn-dark' : 'btn-outline-dark'}"/>
+                <h:commandButton value="Desayunos" action="#{restauranteBean.filtrarCategoria('desayuno')}"
+                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'desayuno' ? 'btn-warning text-dark' : 'btn-outline-dark'}"/>
+                <h:commandButton value="Almuerzos" action="#{restauranteBean.filtrarCategoria('almuerzo')}"
+                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'almuerzo' ? 'btn-warning text-dark' : 'btn-outline-dark'}"/>
+                <h:commandButton value="Cenas" action="#{restauranteBean.filtrarCategoria('cena')}"
+                                 styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'cena' ? 'btn-warning text-dark' : 'btn-outline-dark'}"/>
+            </h:form>
+
+            <!-- Detalle del Plato Seleccionado -->
+            <h:panelGroup rendered="#{restauranteBean.platoSeleccionado ne null}">
+                <div class="card shadow border-warning mb-4">
+                    <div class="card-header d-flex justify-content-between align-items-center" style="background-color: #1e2a3a; color: #f9e7c2;">
+                        <strong>#{restauranteBean.platoSeleccionado.titulo} — #{restauranteBean.platoSeleccionado.precioTexto}</strong>
+                        <h:form styleClass="m-0">
+                            <h:commandButton value="Cerrar" action="#{restauranteBean.cerrarDetalle}" styleClass="btn btn-sm btn-outline-light"/>
+                        </h:form>
+                    </div>
+                    <div class="card-body row g-3 align-items-center bg-white">
+                        <div class="col-md-4">
+                            <img src="#{request.contextPath}/image/#{restauranteBean.platoSeleccionado.imagenUrl}"
+                                 alt="#{restauranteBean.platoSeleccionado.titulo}"
+                                 class="img-fluid rounded-3 w-100" style="max-height: 220px; object-fit: cover;"/>
+                        </div>
+                        <div class="col-md-8">
+                            <span class="badge mb-2" style="background-color: #c7a44b; color: #1e2a3a;">#{restauranteBean.platoSeleccionado.badge}</span>
+                            <p class="mb-2 text-dark">#{restauranteBean.platoSeleccionado.descripcion}</p>
+                            <p class="small text-muted fst-italic mb-3">#{restauranteBean.platoSeleccionado.nota}</p>
+                            <h:link outcome="contacto.xhtml" styleClass="btn btn-sm fw-bold" style="background-color: #c7a44b; color: #1e2a3a;">
+                                <f:param name="plato" value="#{restauranteBean.platoSeleccionado.titulo}"/>
+                                <i class="bi bi-calendar-heart me-1"></i> Reservar Mesa / Consultar
+                            </h:link>
+                        </div>
+                    </div>
+                </div>
+            </h:panelGroup>
+
+            <!-- Grilla Dinámica de Carta Gastronómica -->
+            <h:form id="formCartaRestaurante">
+                <div class="row g-4">
+                    <ui:repeat value="#{restauranteBean.listaPlatos}" var="plato">
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <div class="card h-100 shadow-sm border-0 overflow-hidden">
+                                <div class="position-relative">
+                                    <img src="#{request.contextPath}/image/#{plato.imagenUrl}"
+                                         alt="#{plato.titulo}"
+                                         class="card-img-top" style="height: 210px; object-fit: cover;"/>
+                                    <span class="badge position-absolute top-0 end-0 m-3 px-3 py-2 fw-bold"
+                                          style="background-color: #c7a44b; color: #1e2a3a;">
+                                        #{plato.badge}
+                                    </span>
+                                </div>
+                                <div class="card-body d-flex flex-column p-4 bg-white">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <h5 class="card-title fw-bold mb-0 text-dark">#{plato.titulo}</h5>
+                                        <span class="fw-bold text-nowrap" style="color: #9b7a25;">S/ #{plato.precio}</span>
+                                    </div>
+                                    <small class="text-primary fw-semibold mb-2">#{plato.precioTexto}</small>
+                                    <p class="card-text text-muted small flex-grow-1">#{plato.descripcion}</p>
+                                    <p class="small text-muted fst-italic mb-3">#{plato.nota}</p>
+                                    <div class="d-flex gap-2 mt-auto">
+                                        <h:commandButton value="Ver Detalles" action="#{restauranteBean.verDetalle(plato)}"
+                                                         styleClass="btn btn-outline-dark btn-sm fw-semibold"/>
+                                        <h:link outcome="contacto.xhtml" styleClass="btn btn-sm fw-bold" style="background-color: #c7a44b; color: #1e2a3a;">
+                                            <f:param name="plato" value="#{plato.titulo}"/>
+                                            Reservar Mesa
+                                        </h:link>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </ui:repeat>
+                </div>
+            </h:form>
+
+            <!-- Horarios del Restaurante -->
+            <div class="card shadow-sm border-0 mt-5">
+                <div class="card-header py-3" style="background-color: #1e2a3a; color: #f9e7c2;">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2" style="color: #c7a44b;"></i> Horarios de Atención — Restaurante Paprika</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Servicio</th>
+                                    <th>Lunes a Viernes</th>
+                                    <th>Sábado</th>
+                                    <th>Domingo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="fw-semibold">Desayuno Buffet &amp; Americano</td>
+                                    <td>6:30 am – 10:00 am</td>
+                                    <td>7:00 am – 10:30 am</td>
+                                    <td>7:00 am – 10:30 am</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Almuerzo Ejecutivo &amp; Regional</td>
+                                    <td>12:00 pm – 3:00 pm</td>
+                                    <td>12:30 pm – 4:00 pm</td>
+                                    <td>12:30 pm – 4:00 pm</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Cena a la Carta &amp; Bar</td>
+                                    <td>6:30 pm – 10:30 pm</td>
+                                    <td>6:30 pm – 11:00 pm</td>
+                                    <td>6:30 pm – 10:00 pm</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </ui:define>
+</ui:composition>

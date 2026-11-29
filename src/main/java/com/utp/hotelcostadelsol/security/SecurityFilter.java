@@ -36,67 +36,75 @@ public class SecurityFilter extends HttpFilter {
     );
 
     private static final Set<String> PUBLIC_VIEWS = ImmutableSet.of(
-            "/", "/index.xhtml", "/index.html", "/servicios.xhtml", "/acerca.xhtml",
-            "/contacto.xhtml", "/login.xhtml", "/registro.xhtml", "/acceso-denegado.xhtml"
+            "/", "/index.xhtml", "/index.html", "/servicios.xhtml", "/paquetes.xhtml",
+            "/restaurante.xhtml", "/acerca.xhtml", "/contacto.xhtml", "/login.xhtml",
+            "/registro.xhtml", "/acceso-denegado.xhtml"
     );
 
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
 
-        // 1. Cabeceras de seguridad recomendadas (OWASP)
-        response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setHeader("X-Frame-Options", "SAMEORIGIN");
-        response.setHeader("X-XSS-Protection", "1; mode=block");
-        response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+        String clientIp = AuditRequestContext.resolveClientIp(
+                request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
+        AuditRequestContext.setClientIp(clientIp);
+        try {
+            // 1. Cabeceras de seguridad recomendadas (OWASP)
+            response.setHeader("X-Content-Type-Options", "nosniff");
+            response.setHeader("X-Frame-Options", "SAMEORIGIN");
+            response.setHeader("X-XSS-Protection", "1; mode=block");
+            response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
 
-        String path = extractPath(request);
-        if (isStaticResource(path)) {
-            chain.doFilter(request, response);
-            return;
-        }
-
-        response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-        response.setHeader("Pragma", "no-cache");
-        response.setDateHeader("Expires", 0);
-        LOGGER.debug("Peticion HTTP segura procesada: [{}] {}", request.getMethod(), path);
-
-        // 2. Permitir vistas publicas del portal hotelero
-        if (isPublicView(path)) {
-            chain.doFilter(request, response);
-            return;
-        }
-
-        // 3. Verificar autenticacion para vistas protegidas (habitaciones, reservas, recepcion)
-        UsuarioDTO loggedUser = getLoggedUser(request);
-        String contextPath = request.getContextPath() != null ? request.getContextPath() : "";
-
-        if (loggedUser == null) {
-            LOGGER.warn("Intento de acceso no autenticado a ruta protegida: {}", path);
-            response.sendRedirect(contextPath + "/login.xhtml");
-            return;
-        }
-
-        // 4. Control de Acceso Basado en Roles (RBAC)
-        Rol userRol = resolveRol(loggedUser);
-        if (isAdminOnlyPath(path)) {
-            if (userRol != Rol.ROLE_ADMIN) {
-                LOGGER.warn("Acceso denegado RBAC (solo ADMIN) para usuario '{}' ({}) en ruta: {}",
-                        loggedUser.getUsername(), userRol, path);
-                response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
+            String path = extractPath(request);
+            if (isStaticResource(path)) {
+                chain.doFilter(request, response);
                 return;
             }
-        }
-        if (isRecepcionOrAdminOnlyPath(path)) {
-            if (userRol != Rol.ROLE_ADMIN && userRol != Rol.ROLE_RECEPCION) {
-                LOGGER.warn("Acceso denegado RBAC para usuario '{}' ({}) en ruta: {}",
-                        loggedUser.getUsername(), userRol, path);
-                response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
+
+            response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+            response.setHeader("Pragma", "no-cache");
+            response.setDateHeader("Expires", 0);
+            LOGGER.debug("Peticion HTTP segura procesada: [{}] {} | IP={}", request.getMethod(), path, clientIp);
+
+            // 2. Permitir vistas publicas del portal hotelero
+            if (isPublicView(path)) {
+                chain.doFilter(request, response);
                 return;
             }
-        }
 
-        chain.doFilter(request, response);
+            // 3. Verificar autenticacion para vistas protegidas (habitaciones, reservas, recepcion)
+            UsuarioDTO loggedUser = getLoggedUser(request);
+            String contextPath = request.getContextPath() != null ? request.getContextPath() : "";
+
+            if (loggedUser == null) {
+                LOGGER.warn("Intento de acceso no autenticado a ruta protegida: {} | IP={}", path, clientIp);
+                response.sendRedirect(contextPath + "/login.xhtml");
+                return;
+            }
+
+            // 4. Control de Acceso Basado en Roles (RBAC)
+            Rol userRol = resolveRol(loggedUser);
+            if (isAdminOnlyPath(path)) {
+                if (userRol != Rol.ROLE_ADMIN) {
+                    LOGGER.warn("Acceso denegado RBAC (solo ADMIN) para usuario '{}' ({}) en ruta: {}",
+                            loggedUser.getUsername(), userRol, path);
+                    response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
+                    return;
+                }
+            }
+            if (isRecepcionOrAdminOnlyPath(path)) {
+                if (userRol != Rol.ROLE_ADMIN && userRol != Rol.ROLE_RECEPCION) {
+                    LOGGER.warn("Acceso denegado RBAC para usuario '{}' ({}) en ruta: {}",
+                            loggedUser.getUsername(), userRol, path);
+                    response.sendRedirect(contextPath + "/acceso-denegado.xhtml");
+                    return;
+                }
+            }
+
+            chain.doFilter(request, response);
+        } finally {
+            AuditRequestContext.clear();
+        }
     }
 
     private String extractPath(HttpServletRequest request) {

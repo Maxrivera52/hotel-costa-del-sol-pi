@@ -42,46 +42,27 @@
                 </div>
             </section>
 
-            <!-- Sección: Servicios y Amenidades Adicionales -->
+            <!-- Sección: Servicios y Amenidades Adicionales (Dinámicos desde PostgreSQL) -->
             <section class="servicios-grid" style="padding-top: 1rem;">
                 <h2>Servicios y Amenidades Adicionales</h2>
                 <div class="grid-container">
-                    <article class="servicio-card">
-                        <img src="#{request.contextPath}/image/restaurant.png" alt="Restaurante Gourmet"/>
-                        <h3>Restaurante Gourmet</h3>
-                        <span class="precio">Desde S/. 80.00</span>
-                        <p>Buffet internacional y platos típicos preparados por los mejores chefs.</p>
-                    </article>
-                    <article class="servicio-card">
-                        <img src="#{request.contextPath}/image/spa.png" alt="Spa y Bienestar"/>
-                        <h3>Spa &amp; Bienestar</h3>
-                        <span class="precio">Desde S/. 150.00</span>
-                        <p>Masajes, sauna y tratamientos de relajación para renovar energías.</p>
-                    </article>
-                    <article class="servicio-card">
-                        <img src="#{request.contextPath}/image/Laptop.png" alt="Alquiler de laptops"/>
-                        <h3>Alquiler de laptops</h3>
-                        <span class="precio">Desde S/. 45.00 / día</span>
-                        <p>Laptops con Windows 11, Office y WiFi incluido. Ideal para viajeros de negocios.</p>
-                    </article>
-                    <article class="servicio-card">
-                        <img src="#{request.contextPath}/image/juntas.jpg" alt="Sala de juntas"/>
-                        <h3>Sala de juntas</h3>
-                        <span class="precio">Desde S/. 120.00 / hora</span>
-                        <p>Espacio equipado con proyector, pizarra, café y agua. Capacidad hasta 12 personas.</p>
-                    </article>
-                    <article class="servicio-card">
-                        <img src="#{request.contextPath}/image/lavanderia.jpg" alt="Lavandería y tintorería"/>
-                        <h3>Lavandería &amp; tintorería</h3>
-                        <span class="precio">Desde S/. 25.00 / prenda</span>
-                        <p>Lavado, secado y planchado express. Devolución en menos de 12 horas.</p>
-                    </article>
-                    <article class="servicio-card">
-                        <img src="#{request.contextPath}/image/traslado.png" alt="Traslado al aeropuerto"/>
-                        <h3>Traslado al aeropuerto</h3>
-                        <span class="precio">Desde S/. 65.00 / viaje</span>
-                        <p>Transporte privado ida o vuelta al aeropuerto internacional de Chiclayo.</p>
-                    </article>
+                    <ui:repeat value="#{paqueteBean.listaServicios}" var="srv">
+                        <article class="servicio-card">
+                            <img src="#{request.contextPath}/image/#{not empty srv.imagenUrl ? srv.imagenUrl : 'restaurant.png'}"
+                                 alt="#{srv.nombre}"/>
+                            <h3>#{srv.nombre}</h3>
+                            <span class="precio">Desde S/. #{srv.precio} / #{srv.unidad}</span>
+                            <p>#{srv.descripcion}</p>
+                        </article>
+                    </ui:repeat>
+                </div>
+                <div class="d-flex flex-wrap justify-content-center gap-3 mt-4">
+                    <h:link outcome="paquetes.xhtml" styleClass="btn btn-warning fw-bold px-4 rounded-pill text-dark">
+                        <i class="bi bi-gift me-1"></i> Ver Paquetes Especiales
+                    </h:link>
+                    <h:link outcome="restaurante.xhtml" styleClass="btn btn-outline-light fw-semibold px-4 rounded-pill" style="background-color: #1e2a3a;">
+                        <i class="bi bi-cup-hot me-1"></i> Explorar Carta del Restaurante
+                    </h:link>
                 </div>
             </section>
 

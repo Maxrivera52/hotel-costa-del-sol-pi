@@ -4,6 +4,7 @@ import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.utp.hotelcostadelsol.config.DatabaseConfig;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
+import com.utp.hotelcostadelsol.security.AuditRequestContext;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,9 +48,15 @@ public class AuditoriaDAO implements IAuditoriaDAO {
         Preconditions.checkArgument(StringUtils.isNotBlank(auditoria.getModulo()), "El modulo es obligatorio");
         Preconditions.checkArgument(StringUtils.isNotBlank(auditoria.getAccion()), "La accion es obligatoria");
 
-        LOGGER.info("[AUDITORIA-{}] Accion={} | Usuario={} | Detalle={}",
+        String ipEfectiva = StringUtils.isNotBlank(auditoria.getIpAddress())
+                ? auditoria.getIpAddress().trim()
+                : StringUtils.defaultIfBlank(AuditRequestContext.getClientIp(), "127.0.0.1");
+        auditoria.setIpAddress(ipEfectiva);
+
+        LOGGER.info("[AUDITORIA-{}] Accion={} | Usuario={} | IP={} | Detalle={}",
                 auditoria.getModulo(), auditoria.getAccion(),
                 StringUtils.defaultIfBlank(auditoria.getUsername(), String.valueOf(auditoria.getIdUsuario())),
+                ipEfectiva,
                 auditoria.getDescripcion());
 
         if (!DatabaseConfig.isDbAvailable()) {
@@ -74,7 +81,7 @@ public class AuditoriaDAO implements IAuditoriaDAO {
             ps.setString(2, StringUtils.trimToEmpty(auditoria.getModulo()));
             ps.setString(3, StringUtils.trimToEmpty(auditoria.getAccion()));
             ps.setString(4, StringUtils.trimToEmpty(auditoria.getDescripcion()));
-            ps.setString(5, StringUtils.defaultIfBlank(auditoria.getIpAddress(), "127.0.0.1"));
+            ps.setString(5, ipEfectiva);
             ps.setTimestamp(6, Timestamp.valueOf(auditoria.getFechaHora() != null ? auditoria.getFechaHora() : LocalDateTime.now()));
             ps.executeUpdate();
         } catch (SQLException e) {

@@ -23,52 +23,102 @@
                 <p>Contáctanos para resolver tus consultas o solicita una cotización personalizada. Nuestro equipo está a tu disposición las 24 horas del día.</p>
             </section>
 
-            <!-- Formulario de Contacto / Pre-reserva -->
+            <!-- Formulario de Contacto / Pre-reserva Persistente en PostgreSQL -->
             <section class="formulario">
                 <h2>Envíanos tu Consulta o Solicitud</h2>
-                <form id="formReserva" onsubmit="alert('¡Gracias por comunicarte con Hotel Wyndham Costa del Sol Chiclayo! Hemos recibido tu consulta.'); return false;">
+                <h:messages globalOnly="true" styleClass="alert alert-info list-unstyled py-2 px-3 mb-3"/>
+                <h:form id="formContacto">
                     <fieldset>
                         <legend>Datos personales</legend>
                         <label for="nombre">Nombre completo:</label>
-                        <input type="text" id="nombre" name="nombre" placeholder="Tu nombre y apellido" required="required"/>
+                        <h:inputText id="nombre" value="#{contactoBean.nuevaConsulta.nombreCompleto}"
+                                     required="true" requiredMessage="Ingrese su nombre completo."/>
 
                         <label for="email">Correo electrónico:</label>
-                        <input type="email" id="email" name="email" placeholder="correo@ejemplo.com" required="required"/>
+                        <h:inputText id="email" value="#{contactoBean.nuevaConsulta.email}"
+                                     required="true" requiredMessage="Ingrese su correo electrónico."/>
 
                         <label for="telefono">Celular / Teléfono:</label>
-                        <input type="tel" id="telefono" name="telefono" placeholder="999999999" required="required"/>
+                        <h:inputText id="telefono" value="#{contactoBean.nuevaConsulta.telefono}"
+                                     required="true" requiredMessage="Ingrese su teléfono de contacto."/>
                     </fieldset>
 
                     <fieldset>
-                        <legend>Detalles de tu consulta o reserva</legend>
-                        <label for="habitacion">Tipo de habitación deseada:</label>
-                        <select id="habitacion" name="habitacion">
-                            <option value="">Selecciona una habitación (opcional)</option>
-                            <ui:repeat value="#{habitacionBean.listaTipos}" var="hab">
-                                <option value="#{hab.idTipo}">#{hab.nombre} - S/. #{hab.precioBaseNoche} / noche</option>
-                            </ui:repeat>
-                        </select>
+                        <legend>Detalles de tu consulta o cotización</legend>
+                        <label for="habitacion">Tipo de habitación deseada (opcional):</label>
+                        <h:selectOneMenu id="habitacion" value="#{contactoBean.nuevaConsulta.idTipoHabitacion}">
+                            <f:selectItem itemValue="0" itemLabel="Selecciona una habitación (opcional)"/>
+                            <f:selectItems value="#{contactoBean.listaTipos}" var="hab"
+                                           itemValue="#{hab.idTipo}"
+                                           itemLabel="#{hab.nombre} - S/. #{hab.precioBaseNoche} / noche"/>
+                        </h:selectOneMenu>
 
-                        <label for="checkin">Fecha tentativa de check-in:</label>
-                        <input type="date" id="checkin" name="checkin"/>
+                        <label for="paquete">Paquete especial de interés (opcional):</label>
+                        <h:selectOneMenu id="paquete" value="#{contactoBean.nuevaConsulta.idPaquete}">
+                            <f:selectItem itemValue="0" itemLabel="Ninguno / Solo alojamiento"/>
+                            <f:selectItems value="#{contactoBean.listaPaquetes}" var="paq"
+                                           itemValue="#{paq.idPaquete}"
+                                           itemLabel="#{paq.titulo} (#{paq.precioTexto})"/>
+                        </h:selectOneMenu>
 
-                        <label for="checkout">Fecha tentativa de check-out:</label>
-                        <input type="date" id="checkout" name="checkout"/>
+                        <label for="checkin">Fecha tentativa de check-in (YYYY-MM-DD, opcional):</label>
+                        <h:inputText id="checkin" value="#{contactoBean.fechaCheckinStr}" placeholder="2026-12-15"/>
+
+                        <label for="checkout">Fecha tentativa de check-out (YYYY-MM-DD, opcional):</label>
+                        <h:inputText id="checkout" value="#{contactoBean.fechaCheckoutStr}" placeholder="2026-12-18"/>
 
                         <label for="huespedes">Número estimado de huéspedes:</label>
-                        <input type="number" id="huespedes" name="huespedes" min="1" max="10" value="1"/>
+                        <h:inputText id="huespedes" value="#{contactoBean.nuevaConsulta.numeroHuespedes}"/>
 
                         <label for="mensaje">Comentarios o requerimientos especiales:</label>
-                        <textarea id="mensaje" name="mensaje" rows="4"
-                                  placeholder="Ej: requerimiento de transporte, cama adicional, información de eventos, etc."></textarea>
+                        <h:inputTextarea id="mensaje" value="#{contactoBean.nuevaConsulta.mensaje}" rows="4"/>
                     </fieldset>
 
                     <div class="botones">
-                        <button type="submit" class="btn-reservar">Enviar Mensaje</button>
-                        <button type="reset" class="btn-limpiar">Limpiar formulario</button>
+                        <h:commandButton value="Enviar Consulta" action="#{contactoBean.enviarConsulta}" styleClass="btn-reservar"/>
+                        <h:commandButton value="Limpiar formulario" action="#{contactoBean.limpiar}" immediate="true" styleClass="btn-limpiar"/>
                     </div>
-                </form>
+                </h:form>
             </section>
+
+            <!-- Bandeja de Consultas Recibidas (Solo Personal Operativo: Admin / Recepcion) -->
+            <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
+                <section class="info-contacto">
+                    <h2>Bandeja de Consultas Recibidas</h2>
+                    <h:form id="formBandejaContacto">
+                        <div class="table-responsive">
+                            <h:dataTable value="#{contactoBean.listaConsultas}" var="con" styleClass="table table-sm table-hover align-middle">
+                                <h:column><f:facet name="header">#</f:facet>#{con.idConsulta}</h:column>
+                                <h:column>
+                                    <f:facet name="header">Interesado</f:facet>
+                                    <strong>#{con.nombreCompleto}</strong>
+                                    <small class="d-block text-muted">#{con.email} | #{con.telefono}</small>
+                                </h:column>
+                                <h:column>
+                                    <f:facet name="header">Interés</f:facet>
+                                    <div>#{not empty con.nombreTipoHabitacion ? con.nombreTipoHabitacion : 'Sin habitación específica'}</div>
+                                    <small class="text-muted">#{not empty con.tituloPaquete ? con.tituloPaquete : ''}</small>
+                                </h:column>
+                                <h:column>
+                                    <f:facet name="header">Mensaje</f:facet>
+                                    <span>#{con.mensaje}</span>
+                                </h:column>
+                                <h:column>
+                                    <f:facet name="header">Estado</f:facet>
+                                    <span class="badge #{con.estado eq 'ATENDIDA' ? 'bg-success' : 'bg-warning text-dark'}">#{con.estado}</span>
+                                </h:column>
+                                <h:column>
+                                    <f:facet name="header">Acción</f:facet>
+                                    <h:commandButton value="Marcar Atendida"
+                                                     action="#{contactoBean.marcarAtendida(con)}"
+                                                     rendered="#{con.estado ne 'ATENDIDA'}"
+                                                     styleClass="btn btn-sm btn-outline-success"/>
+                                </h:column>
+                            </h:dataTable>
+                        </div>
+                    </h:form>
+                </section>
+            </h:panelGroup>
 
             <!-- Información de Contacto -->
             <section class="info-contacto">
@@ -102,7 +152,4 @@
         </main>
     </ui:define>
 
-    <ui:define name="extraScripts">
-        <script src="#{request.contextPath}/Scripts/contacto.js"></script>
-    </ui:define>
 </ui:composition>

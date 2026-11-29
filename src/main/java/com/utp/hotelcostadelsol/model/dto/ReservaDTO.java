@@ -22,6 +22,8 @@ public class ReservaDTO implements Serializable {
     private String nombreTipoHabitacion;
     private Integer idHabitacion;
     private String numeroHabitacion;
+    private Integer idPaquete;
+    private String tituloPaquete;
     private LocalDate fechaCheckin;
     private LocalDate fechaCheckout;
     private Integer numeroHuespedes;
@@ -103,6 +105,10 @@ public class ReservaDTO implements Serializable {
     public void setIdHabitacion(Integer idHabitacion) { this.idHabitacion = idHabitacion; }
     public String getNumeroHabitacion() { return numeroHabitacion; }
     public void setNumeroHabitacion(String numeroHabitacion) { this.numeroHabitacion = numeroHabitacion; }
+    public Integer getIdPaquete() { return idPaquete; }
+    public void setIdPaquete(Integer idPaquete) { this.idPaquete = idPaquete; }
+    public String getTituloPaquete() { return tituloPaquete; }
+    public void setTituloPaquete(String tituloPaquete) { this.tituloPaquete = tituloPaquete; }
     public LocalDate getFechaCheckin() { return fechaCheckin; }
     public void setFechaCheckin(LocalDate fechaCheckin) { this.fechaCheckin = fechaCheckin; }
     public LocalDate getFechaCheckout() { return fechaCheckout; }

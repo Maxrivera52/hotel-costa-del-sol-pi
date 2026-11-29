@@ -65,6 +65,7 @@ public class ReservaDAO implements IReservaDAO {
         String sql = "SELECT r.id_reserva, r.codigo_reserva, r.id_cliente, u.nombre_completo AS nombre_cliente, " +
                      "       r.id_tipo_habitacion, th.nombre AS nombre_tipo, r.id_habitacion, " +
                      "       COALESCE(h.numero, 'Sin asignar') AS numero_habitacion, " +
+                     "       r.id_paquete, p.titulo AS titulo_paquete, " +
                      "       r.fecha_checkin, r.fecha_checkout, r.numero_huespedes, r.solicita_factura, " +
                      "       r.comentarios, r.precio_alojamiento, r.precio_servicios_extra, r.monto_total, " +
                      "       r.estado, r.origen, r.clave_idempotencia, r.fecha_creacion " +
@@ -72,6 +73,7 @@ public class ReservaDAO implements IReservaDAO {
                      "JOIN usuarios u ON r.id_cliente = u.id_usuario " +
                      "JOIN tipos_habitacion th ON r.id_tipo_habitacion = th.id_tipo " +
                      "LEFT JOIN habitaciones h ON r.id_habitacion = h.id_habitacion " +
+                     "LEFT JOIN paquetes p ON r.id_paquete = p.id_paquete " +
                      "ORDER BY r.fecha_creacion DESC, r.id_reserva DESC";
 
         try (Connection conn = DatabaseConfig.getConnection();
@@ -121,6 +123,7 @@ public class ReservaDAO implements IReservaDAO {
         String sql = "SELECT r.id_reserva, r.codigo_reserva, r.id_cliente, u.nombre_completo AS nombre_cliente, " +
                      "       r.id_tipo_habitacion, th.nombre AS nombre_tipo, r.id_habitacion, " +
                      "       COALESCE(h.numero, 'Sin asignar') AS numero_habitacion, " +
+                     "       r.id_paquete, p.titulo AS titulo_paquete, " +
                      "       r.fecha_checkin, r.fecha_checkout, r.numero_huespedes, r.solicita_factura, " +
                      "       r.comentarios, r.precio_alojamiento, r.precio_servicios_extra, r.monto_total, " +
                      "       r.estado, r.origen, r.clave_idempotencia, r.fecha_creacion " +
@@ -128,6 +131,7 @@ public class ReservaDAO implements IReservaDAO {
                      "JOIN usuarios u ON r.id_cliente = u.id_usuario " +
                      "JOIN tipos_habitacion th ON r.id_tipo_habitacion = th.id_tipo " +
                      "LEFT JOIN habitaciones h ON r.id_habitacion = h.id_habitacion " +
+                     "LEFT JOIN paquetes p ON r.id_paquete = p.id_paquete " +
                      "WHERE r.clave_idempotencia = ? LIMIT 1";
 
         try (Connection conn = DatabaseConfig.getConnection();
@@ -301,10 +305,10 @@ public class ReservaDAO implements IReservaDAO {
             return reserva;
         }
 
-        String sql = "INSERT INTO reservas (codigo_reserva, id_cliente, id_tipo_habitacion, id_habitacion, " +
+        String sql = "INSERT INTO reservas (codigo_reserva, id_cliente, id_tipo_habitacion, id_habitacion, id_paquete, " +
                      "fecha_checkin, fecha_checkout, numero_huespedes, solicita_factura, comentarios, " +
                      "precio_alojamiento, precio_servicios_extra, monto_total, estado, origen, clave_idempotencia) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = DatabaseConfig.getConnection()) {
             // Bloqueo pesimista para prevenir doble asignacion concurrente dentro de la transaccion
@@ -332,20 +336,25 @@ public class ReservaDAO implements IReservaDAO {
                 } else {
                     ps.setNull(4, Types.INTEGER);
                 }
-                ps.setDate(5, Date.valueOf(reserva.getFechaCheckin()));
-                ps.setDate(6, Date.valueOf(reserva.getFechaCheckout()));
-                ps.setInt(7, reserva.getNumeroHuespedes() != null ? reserva.getNumeroHuespedes() : 1);
-                ps.setBoolean(8, Boolean.TRUE.equals(reserva.getSolicitaFactura()));
-                ps.setString(9, StringUtils.trimToEmpty(reserva.getComentarios()));
-                ps.setBigDecimal(10, reserva.getPrecioAlojamiento());
-                ps.setBigDecimal(11, reserva.getPrecioServiciosExtra() != null ? reserva.getPrecioServiciosExtra() : BigDecimal.ZERO);
-                ps.setBigDecimal(12, reserva.getMontoTotal());
-                ps.setString(13, StringUtils.defaultIfBlank(reserva.getEstado(), "PENDIENTE"));
-                ps.setString(14, StringUtils.defaultIfBlank(reserva.getOrigen(), "WEB"));
-                if (StringUtils.isNotBlank(reserva.getClaveIdempotencia())) {
-                    ps.setString(15, StringUtils.trimToEmpty(reserva.getClaveIdempotencia()));
+                if (reserva.getIdPaquete() != null && reserva.getIdPaquete() > 0) {
+                    ps.setInt(5, reserva.getIdPaquete());
                 } else {
-                    ps.setNull(15, Types.VARCHAR);
+                    ps.setNull(5, Types.INTEGER);
+                }
+                ps.setDate(6, Date.valueOf(reserva.getFechaCheckin()));
+                ps.setDate(7, Date.valueOf(reserva.getFechaCheckout()));
+                ps.setInt(8, reserva.getNumeroHuespedes() != null ? reserva.getNumeroHuespedes() : 1);
+                ps.setBoolean(9, Boolean.TRUE.equals(reserva.getSolicitaFactura()));
+                ps.setString(10, StringUtils.trimToEmpty(reserva.getComentarios()));
+                ps.setBigDecimal(11, reserva.getPrecioAlojamiento());
+                ps.setBigDecimal(12, reserva.getPrecioServiciosExtra() != null ? reserva.getPrecioServiciosExtra() : BigDecimal.ZERO);
+                ps.setBigDecimal(13, reserva.getMontoTotal());
+                ps.setString(14, StringUtils.defaultIfBlank(reserva.getEstado(), "PENDIENTE"));
+                ps.setString(15, StringUtils.defaultIfBlank(reserva.getOrigen(), "WEB"));
+                if (StringUtils.isNotBlank(reserva.getClaveIdempotencia())) {
+                    ps.setString(16, StringUtils.trimToEmpty(reserva.getClaveIdempotencia()));
+                } else {
+                    ps.setNull(16, Types.VARCHAR);
                 }
 
                 ps.executeUpdate();
@@ -375,6 +384,8 @@ public class ReservaDAO implements IReservaDAO {
                     r.setNombreTipoHabitacion(reserva.getNombreTipoHabitacion());
                     r.setIdHabitacion(reserva.getIdHabitacion());
                     r.setNumeroHabitacion(StringUtils.defaultIfBlank(reserva.getNumeroHabitacion(), "Sin asignar"));
+                    r.setIdPaquete(reserva.getIdPaquete());
+                    r.setTituloPaquete(reserva.getTituloPaquete());
                     r.setFechaCheckin(reserva.getFechaCheckin());
                     r.setFechaCheckout(reserva.getFechaCheckout());
                     r.setNumeroHuespedes(reserva.getNumeroHuespedes());
@@ -389,7 +400,7 @@ public class ReservaDAO implements IReservaDAO {
             return false;
         }
 
-        String sql = "UPDATE reservas SET id_tipo_habitacion = ?, id_habitacion = ?, fecha_checkin = ?, fecha_checkout = ?, " +
+        String sql = "UPDATE reservas SET id_tipo_habitacion = ?, id_habitacion = ?, id_paquete = ?, fecha_checkin = ?, fecha_checkout = ?, " +
                      "numero_huespedes = ?, solicita_factura = ?, comentarios = ?, " +
                      "precio_alojamiento = ?, precio_servicios_extra = ?, monto_total = ? " +
                      "WHERE id_reserva = ?";
@@ -401,15 +412,20 @@ public class ReservaDAO implements IReservaDAO {
             } else {
                 ps.setNull(2, Types.INTEGER);
             }
-            ps.setDate(3, Date.valueOf(reserva.getFechaCheckin()));
-            ps.setDate(4, Date.valueOf(reserva.getFechaCheckout()));
-            ps.setInt(5, reserva.getNumeroHuespedes() != null ? reserva.getNumeroHuespedes() : 1);
-            ps.setBoolean(6, Boolean.TRUE.equals(reserva.getSolicitaFactura()));
-            ps.setString(7, StringUtils.trimToEmpty(reserva.getComentarios()));
-            ps.setBigDecimal(8, reserva.getPrecioAlojamiento());
-            ps.setBigDecimal(9, reserva.getPrecioServiciosExtra() != null ? reserva.getPrecioServiciosExtra() : BigDecimal.ZERO);
-            ps.setBigDecimal(10, reserva.getMontoTotal());
-            ps.setInt(11, reserva.getIdReserva());
+            if (reserva.getIdPaquete() != null && reserva.getIdPaquete() > 0) {
+                ps.setInt(3, reserva.getIdPaquete());
+            } else {
+                ps.setNull(3, Types.INTEGER);
+            }
+            ps.setDate(4, Date.valueOf(reserva.getFechaCheckin()));
+            ps.setDate(5, Date.valueOf(reserva.getFechaCheckout()));
+            ps.setInt(6, reserva.getNumeroHuespedes() != null ? reserva.getNumeroHuespedes() : 1);
+            ps.setBoolean(7, Boolean.TRUE.equals(reserva.getSolicitaFactura()));
+            ps.setString(8, StringUtils.trimToEmpty(reserva.getComentarios()));
+            ps.setBigDecimal(9, reserva.getPrecioAlojamiento());
+            ps.setBigDecimal(10, reserva.getPrecioServiciosExtra() != null ? reserva.getPrecioServiciosExtra() : BigDecimal.ZERO);
+            ps.setBigDecimal(11, reserva.getMontoTotal());
+            ps.setInt(12, reserva.getIdReserva());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
             LOGGER.error("Error SQL al actualizar reserva ID={}: {}", reserva.getIdReserva(), e.getMessage());
@@ -489,6 +505,9 @@ public class ReservaDAO implements IReservaDAO {
         int idHab = rs.getInt("id_habitacion");
         r.setIdHabitacion(rs.wasNull() ? null : idHab);
         r.setNumeroHabitacion(rs.getString("numero_habitacion"));
+        int idPaq = rs.getInt("id_paquete");
+        r.setIdPaquete(rs.wasNull() ? null : idPaq);
+        r.setTituloPaquete(rs.getString("titulo_paquete"));
 
         Date ci = rs.getDate("fecha_checkin");
         if (ci != null) r.setFechaCheckin(ci.toLocalDate());

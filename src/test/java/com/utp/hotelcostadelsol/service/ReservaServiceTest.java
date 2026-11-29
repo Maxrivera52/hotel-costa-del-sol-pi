@@ -4,12 +4,18 @@ import com.utp.hotelcostadelsol.config.TransactionRunner;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
 import com.utp.hotelcostadelsol.dao.IBloqueoHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IHabitacionDAO;
+import com.utp.hotelcostadelsol.dao.IPaqueteDAO;
 import com.utp.hotelcostadelsol.dao.IReservaDAO;
+import com.utp.hotelcostadelsol.dao.IReservaServicioDetalleDAO;
+import com.utp.hotelcostadelsol.dao.IServicioAdicionalDAO;
 import com.utp.hotelcostadelsol.dao.ITipoHabitacionDAO;
 import com.utp.hotelcostadelsol.model.dto.CotizacionDTO;
 import com.utp.hotelcostadelsol.model.dto.DisponibilidadDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
+import com.utp.hotelcostadelsol.model.dto.PaqueteDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
+import com.utp.hotelcostadelsol.model.dto.ReservaServicioDetalleDTO;
+import com.utp.hotelcostadelsol.model.dto.ServicioAdicionalDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -281,5 +287,64 @@ class ReservaServiceTest {
         nueva.setFechaCheckout(LocalDate.now().plusDays(12));
 
         assertThrows(IllegalStateException.class, () -> reservaService.crearReserva(nueva));
+    }
+
+    @Test
+    @DisplayName("Debe calcular y crear reserva combinando paquete especial, servicios adicionales del catalogo y alojamiento")
+    void shouldCreateReservationWithPackageAndAdditionalServices() {
+        IPaqueteDAO mockPaqueteDAO = mock(IPaqueteDAO.class);
+        IServicioAdicionalDAO mockServicioDAO = mock(IServicioAdicionalDAO.class);
+        IReservaServicioDetalleDAO mockDetalleDAO = mock(IReservaServicioDetalleDAO.class);
+
+        ReservaService fullService = new ReservaService(
+                reservaDAO, tipoHabitacionDAO, habitacionDAO, auditoriaDAO,
+                bloqueoHabitacionDAO, mockPaqueteDAO, mockServicioDAO, mockDetalleDAO,
+                TransactionRunner::directExecute
+        );
+
+        TipoHabitacionDTO suite = new TipoHabitacionDTO(4, "suite_jr", "Suite Junior", "VIP", new BigDecimal("320.00"), 2);
+        HabitacionDTO hab402 = new HabitacionDTO(8, 4, "402", 4, "Suite Junior", "DISPONIBLE", new BigDecimal("320.00"), "");
+        PaqueteDTO paqMatrimonial = new PaqueteDTO(1, "matrimonial", "Paquete Matrimonial", "Romántico",
+                new BigDecimal("850.00"), "Desde S/. 850", "Desc", "Nota", "img.jpg", true, List.of());
+        ServicioAdicionalDTO srvSpa = new ServicioAdicionalDTO(2, "spa", "Spa & Bienestar",
+                "Masaje", new BigDecimal("150.00"), "sesión", "spa.png", true);
+        ServicioAdicionalDTO srvTraslado = new ServicioAdicionalDTO(6, "traslado_aeropuerto", "Traslado al aeropuerto",
+                "Transporte", new BigDecimal("65.00"), "viaje", "traslado.png", true);
+
+        when(tipoHabitacionDAO.findById(4)).thenReturn(Optional.of(suite));
+        when(habitacionDAO.findByFiltro("", 4)).thenReturn(List.of(hab402));
+        when(bloqueoHabitacionDAO.findHabitacionesBloqueadasEnRango(any(), any())).thenReturn(List.of());
+        when(reservaDAO.contarReservasSolapadasPorTipo(eq(4), any(), any(), isNull())).thenReturn(0);
+        when(mockPaqueteDAO.findById(1)).thenReturn(Optional.of(paqMatrimonial));
+        when(mockServicioDAO.findById(2)).thenReturn(Optional.of(srvSpa));
+        when(mockServicioDAO.findById(6)).thenReturn(Optional.of(srvTraslado));
+        when(reservaDAO.save(any(ReservaDTO.class))).thenAnswer(inv -> {
+            ReservaDTO r = inv.getArgument(0);
+            r.setIdReserva(99);
+            return r;
+        });
+        when(mockDetalleDAO.save(any(ReservaServicioDetalleDTO.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BigDecimal extrasCalculados = fullService.calcularCargoExtrasCatalogo(1, List.of(2, 6), new BigDecimal("20.00"));
+        assertEquals(new BigDecimal("1085.00"), extrasCalculados);
+
+        ReservaDTO nueva = new ReservaDTO();
+        nueva.setIdCliente(3);
+        nueva.setNombreCliente("Joel Cori");
+        nueva.setIdTipoHabitacion(4);
+        nueva.setIdPaquete(1);
+        nueva.setNumeroHuespedes(2);
+        nueva.setFechaCheckin(LocalDate.now().plusDays(1));
+        nueva.setFechaCheckout(LocalDate.now().plusDays(3));
+        nueva.setPrecioServiciosExtra(new BigDecimal("20.00"));
+
+        ReservaDTO guardada = fullService.crearReservaConServicios(nueva, List.of(2, 6));
+
+        assertEquals(new BigDecimal("640.00"), guardada.getPrecioAlojamiento());
+        assertEquals(new BigDecimal("1085.00"), guardada.getPrecioServiciosExtra());
+        assertEquals(new BigDecimal("1725.00"), guardada.getMontoTotal());
+        assertEquals("Paquete Matrimonial", guardada.getTituloPaquete());
+        verify(mockDetalleDAO, times(2)).save(any(ReservaServicioDetalleDTO.class));
+        verify(auditoriaDAO, times(1)).registrarEvento(any());
     }
 }
