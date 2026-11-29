@@ -1,6 +1,7 @@
 package com.utp.hotelcostadelsol.config;
 
 import com.google.common.base.Preconditions;
+import com.utp.hotelcostadelsol.dao.DataAccessException;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.apache.commons.lang3.StringUtils;
@@ -22,7 +23,9 @@ import java.util.function.Supplier;
 /**
  * Gestor centralizado del pool de conexiones HikariCP sobre PostgreSQL.
  * Soporta variables de entorno en la nube (Railway: DATABASE_URL, PGHOST/PGUSER/PGPASSWORD,
- * DB_URL) y fallback local mediante config/db.properties.
+ * DB_URL) y, en su defecto, la configuracion local de config/db.properties.
+ * Si PostgreSQL no responde no existe modo alterno: las operaciones fallan con
+ * {@link SQLException} / {@link DataAccessException} y se reintenta la conexion periodicamente.
  * Integra registro estructurado con Logback (SLF4J), validaciones con Google Guava
  * y saneamiento de parametros con Apache Commons Lang3.
  */
@@ -37,9 +40,11 @@ public final class DatabaseConfig {
     private static final long DEFAULT_CONNECTION_TIMEOUT_MS = 15000L;
     private static final long DEFAULT_ENV_INIT_FAIL_TIMEOUT_MS = 5000L;
     private static final long DEFAULT_LOCAL_INIT_FAIL_TIMEOUT_MS = 1200L;
+    /** Espera minima entre intentos de reconexion cuando el pool no pudo iniciarse. */
+    private static final long ESPERA_REINTENTO_MS = 10_000L;
 
-    private static HikariDataSource dataSource;
-    private static boolean dbAvailable = false;
+    private static volatile HikariDataSource dataSource;
+    private static long proximoReintentoMs = 0L;
     private static final ThreadLocal<Connection> TX_CONNECTION = new ThreadLocal<>();
 
     record DbConnectionSettings(
@@ -72,8 +77,7 @@ public final class DatabaseConfig {
 
             settings = resolveConnectionSettings(System.getenv(), prop);
             if (StringUtils.isBlank(settings.jdbcUrl())) {
-                LOGGER.info("No se configuro URL JDBC de PostgreSQL. Activando modo resiliente en memoria.");
-                dbAvailable = false;
+                LOGGER.error("No se configuro la URL JDBC de PostgreSQL: la aplicacion no podra operar hasta definirla.");
                 return;
             }
 
@@ -94,20 +98,52 @@ public final class DatabaseConfig {
             config.setConnectionTimeout(settings.connectionTimeoutMs());
             config.setInitializationFailTimeout(settings.initializationFailTimeoutMs());
 
-            dataSource = new HikariDataSource(config);
-            try (Connection conn = dataSource.getConnection()) {
-                dbAvailable = true;
+            HikariDataSource nuevoPool = new HikariDataSource(config);
+            try (Connection conn = nuevoPool.getConnection()) {
                 String sourceLabel = settings.fromEnvironment() ? "variables de entorno" : "config/db.properties";
                 LOGGER.info("Conectado exitosamente al pool PostgreSQL/HikariCP ({}) en {}", sourceLabel, settings.jdbcUrl());
+            } catch (SQLException ex) {
+                nuevoPool.close();
+                throw ex;
             }
+            dataSource = nuevoPool;
         } catch (Exception ex) {
             String sourceLabel = (settings != null && settings.fromEnvironment())
                     ? "variables de entorno"
                     : "config/db.properties";
-            LOGGER.info("PostgreSQL no accesible desde {} ({}). Activando modo resiliente en memoria para evaluacion/demostracion.",
+            LOGGER.error("PostgreSQL no accesible desde {} ({}). Las operaciones fallaran hasta restablecer la conexion.",
                     sourceLabel, ex.getMessage());
-            dbAvailable = false;
+            dataSource = null;
+            // Las peticiones inmediatas fallan de inmediato en lugar de repetir la espera de conexion
+            proximoReintentoMs = System.currentTimeMillis() + ESPERA_REINTENTO_MS;
         }
+    }
+
+    /**
+     * Si el pool no llego a iniciarse (PostgreSQL caido al arrancar), vuelve a intentarlo
+     * como maximo una vez cada {@link #ESPERA_REINTENTO_MS} para no demorar cada peticion.
+     */
+    private static synchronized void reconectarSiCorresponde() {
+        if (dataSource != null) {
+            return;
+        }
+        long ahora = System.currentTimeMillis();
+        if (ahora < proximoReintentoMs) {
+            return;
+        }
+        proximoReintentoMs = ahora + ESPERA_REINTENTO_MS;
+        initDataSource();
+    }
+
+    private static Connection obtenerConexionDelPool() throws SQLException {
+        if (dataSource == null) {
+            reconectarSiCorresponde();
+        }
+        HikariDataSource pool = dataSource;
+        if (pool == null) {
+            throw new SQLException("La base de datos PostgreSQL no se encuentra disponible.");
+        }
+        return pool.getConnection();
     }
 
     static DbConnectionSettings resolveConnectionSettings(Map<String, String> env, Properties prop) {
@@ -299,7 +335,7 @@ public final class DatabaseConfig {
 
     /**
      * Ejecuta una operacion de negocio dentro de una transaccion JDBC atomica.
-     * Si la base de datos no esta disponible (modo memoria), ejecuta directamente la accion.
+     * Si la base de datos no esta disponible lanza {@link DataAccessException} sin ejecutar la accion.
      *
      * @param action bloque de logica transaccional
      * @param <T>    tipo de retorno
@@ -307,9 +343,6 @@ public final class DatabaseConfig {
      */
     public static <T> T executeInTransaction(Supplier<T> action) {
         Preconditions.checkNotNull(action, "La accion transaccional no puede ser nula");
-        if (!dbAvailable || dataSource == null) {
-            return action.get();
-        }
         if (TX_CONNECTION.get() != null) {
             // Reutiliza la transaccion activa en llamadas anidadas
             return action.get();
@@ -318,7 +351,7 @@ public final class DatabaseConfig {
         Connection realConn = null;
         boolean originalAutoCommit = true;
         try {
-            realConn = dataSource.getConnection();
+            realConn = obtenerConexionDelPool();
             originalAutoCommit = realConn.getAutoCommit();
             realConn.setAutoCommit(false);
             TX_CONNECTION.set(realConn);
@@ -331,7 +364,7 @@ public final class DatabaseConfig {
             throw ex;
         } catch (SQLException ex) {
             rollbackQuietly(realConn);
-            throw new RuntimeException("Error en transaccion de base de datos: " + ex.getMessage(), ex);
+            throw new DataAccessException("Error en transaccion de base de datos", ex);
         } finally {
             TX_CONNECTION.remove();
             if (realConn != null) {
@@ -391,28 +424,17 @@ public final class DatabaseConfig {
         if (txConn != null) {
             return wrapTransactionConnection(txConn);
         }
-        if (dataSource != null && dbAvailable) {
-            return dataSource.getConnection();
-        }
-        throw new SQLException("Base de datos PostgreSQL no iniciada en puerto 5432.");
-    }
-
-    /**
-     * Indica si la base de datos PostgreSQL se encuentra activa y accesible.
-     *
-     * @return true si hay conexion activa, false si opera en modo memoria resiliente
-     */
-    public static boolean isDbAvailable() {
-        return dbAvailable;
+        return obtenerConexionDelPool();
     }
 
     /**
      * Cierra de forma segura el pool de conexiones al detener el contenedor web.
      */
     public static void shutdown() {
-        if (dataSource != null && !dataSource.isClosed()) {
+        HikariDataSource pool = dataSource;
+        if (pool != null && !pool.isClosed()) {
             LOGGER.info("Cerrando pool de conexiones HikariCP...");
-            dataSource.close();
+            pool.close();
         }
     }
 }

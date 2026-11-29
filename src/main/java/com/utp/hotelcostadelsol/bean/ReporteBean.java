@@ -1,13 +1,11 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.ReporteIngresosResumenDTO;
-import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
 import com.utp.hotelcostadelsol.service.IReporteExportService;
 import com.utp.hotelcostadelsol.service.ReporteService;
 import jakarta.annotation.PostConstruct;
-import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
@@ -54,7 +52,7 @@ public class ReporteBean implements Serializable {
         } catch (Exception e) {
             FacesContext fc = FacesContext.getCurrentInstance();
             if (fc != null) {
-                fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Rango Inválido", e.getMessage()));
+                ErrorSistema.notificar("Rango Inválido", e);
             }
         }
     }
@@ -96,7 +94,7 @@ public class ReporteBean implements Serializable {
         } catch (Exception e) {
             FacesContext fc = FacesContext.getCurrentInstance();
             if (fc != null) {
-                fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error Apache POI", e.getMessage()));
+                ErrorSistema.notificar("Error Apache POI", e);
             }
         }
     }

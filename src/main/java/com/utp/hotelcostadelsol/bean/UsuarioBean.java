@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.Rol;
@@ -51,7 +51,7 @@ public class UsuarioBean implements Serializable {
 
     @PostConstruct
     public void init() {
-        cargarDatos();
+        ErrorSistema.cargar(this::cargarDatos);
     }
 
     public void cargarDatos() {
@@ -92,7 +92,7 @@ public class UsuarioBean implements Serializable {
             limpiarFormularioNuevo();
             cargarDatos();
         } catch (Exception e) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error de Validación", e.getMessage());
+            ErrorSistema.notificar("Error de Validación", e);
         }
     }
 
@@ -144,7 +144,7 @@ public class UsuarioBean implements Serializable {
             this.rolEdicionCodigo = null;
             cargarDatos();
         } catch (Exception e) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error al Actualizar", e.getMessage());
+            ErrorSistema.notificar("Error al Actualizar", e);
         }
     }
 
@@ -169,7 +169,7 @@ public class UsuarioBean implements Serializable {
                     "La cuenta '" + u.getUsername() + "' pasó a estado " + destino + ".");
             cargarDatos();
         } catch (Exception e) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Operación Rechazada", e.getMessage());
+            ErrorSistema.notificar("Operación Rechazada", e);
         }
     }
 

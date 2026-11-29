@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.service.AuthService;
 import jakarta.annotation.PostConstruct;
@@ -11,7 +11,6 @@ import jakarta.inject.Named;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.Serializable;
-import java.util.Optional;
 
 /**
  * Managed Bean (@ViewScoped) para la gestion del perfil propio del usuario autenticado (CU03 / RF03).
@@ -43,8 +42,10 @@ public class PerfilBean implements Serializable {
         if (sesion == null) {
             return;
         }
-        Optional<UsuarioDTO> actualOpt = authService.buscarPorId(sesion.getIdUsuario());
-        UsuarioDTO u = actualOpt.orElse(sesion);
+        // Si la base de datos no responde se muestran los datos de la sesion y se avisa al usuario
+        UsuarioDTO[] actual = {sesion};
+        ErrorSistema.cargar(() -> actual[0] = authService.buscarPorId(sesion.getIdUsuario()).orElse(sesion));
+        UsuarioDTO u = actual[0];
         this.username = u.getUsername();
         this.rolNombre = u.getRolNombre();
         this.nombreCompleto = u.getNombreCompleto();
@@ -97,7 +98,7 @@ public class PerfilBean implements Serializable {
             }
         } catch (Exception e) {
             if (fc != null) {
-                fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error al Actualizar", e.getMessage()));
+                ErrorSistema.notificar("Error al Actualizar", e);
             }
         }
     }

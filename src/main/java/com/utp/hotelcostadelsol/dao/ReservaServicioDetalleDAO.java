@@ -4,10 +4,7 @@ import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.utp.hotelcostadelsol.config.DatabaseConfig;
 import com.utp.hotelcostadelsol.model.dto.ReservaServicioDetalleDTO;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,32 +12,17 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
- * Implementacion PostgreSQL + fallback resiliente para el detalle de servicios adicionales por reserva.
+ * Implementacion PostgreSQL para el detalle de servicios adicionales por reserva.
  */
 public class ReservaServicioDetalleDAO implements IReservaServicioDetalleDAO {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ReservaServicioDetalleDAO.class);
-    private static final List<ReservaServicioDetalleDTO> MOCK_DETALLES = new ArrayList<>();
-
-    static {
-        MOCK_DETALLES.add(new ReservaServicioDetalleDTO(1, 2, 1, "Restaurante Gourmet", 1, new BigDecimal("80.00"), new BigDecimal("80.00")));
-        MOCK_DETALLES.add(new ReservaServicioDetalleDTO(2, 4, 4, "Sala de juntas", 1, new BigDecimal("120.00"), new BigDecimal("120.00")));
-    }
 
     @Override
     public List<ReservaServicioDetalleDTO> findByReserva(int idReserva) {
         if (idReserva <= 0) {
             return List.of();
         }
-        if (!DatabaseConfig.isDbAvailable()) {
-            return MOCK_DETALLES.stream()
-                    .filter(d -> d.getIdReserva() != null && d.getIdReserva() == idReserva)
-                    .collect(Collectors.toList());
-        }
-
         List<ReservaServicioDetalleDTO> list = new ArrayList<>();
         String sql = "SELECT d.id_detalle, d.id_reserva, d.id_servicio, sa.nombre AS nombre_servicio, " +
                      "d.cantidad, d.precio_unitario, d.subtotal " +
@@ -66,8 +48,7 @@ public class ReservaServicioDetalleDAO implements IReservaServicioDetalleDAO {
             }
             return ImmutableList.copyOf(list);
         } catch (SQLException e) {
-            LOGGER.error("Error al consultar servicios de reserva {}: {}", idReserva, e.getMessage());
-            return List.of();
+            throw new DataAccessException("Error al consultar servicios de reserva", e);
         }
     }
 
@@ -76,15 +57,6 @@ public class ReservaServicioDetalleDAO implements IReservaServicioDetalleDAO {
         Preconditions.checkNotNull(detalle, "ReservaServicioDetalleDTO requerido");
         Preconditions.checkArgument(detalle.getIdReserva() != null && detalle.getIdReserva() > 0, "idReserva invalido");
         Preconditions.checkArgument(detalle.getIdServicio() != null && detalle.getIdServicio() > 0, "idServicio invalido");
-
-        if (!DatabaseConfig.isDbAvailable()) {
-            int nextId = MOCK_DETALLES.stream()
-                    .mapToInt(d -> d.getIdDetalle() != null ? d.getIdDetalle() : 0)
-                    .max().orElse(0) + 1;
-            detalle.setIdDetalle(nextId);
-            MOCK_DETALLES.add(detalle);
-            return detalle;
-        }
 
         String sql = "INSERT INTO reserva_servicios_detalle (id_reserva, id_servicio, cantidad, precio_unitario, subtotal) " +
                      "VALUES (?, ?, ?, ?, ?)";
@@ -103,8 +75,7 @@ public class ReservaServicioDetalleDAO implements IReservaServicioDetalleDAO {
             }
             return detalle;
         } catch (SQLException e) {
-            LOGGER.error("Error al guardar servicio adicional de reserva {}: {}", detalle.getIdReserva(), e.getMessage());
-            throw new RuntimeException("No se pudo guardar el servicio adicional de la reserva", e);
+            throw new DataAccessException("Error al guardar servicio adicional de reserva", e);
         }
     }
 
@@ -113,9 +84,6 @@ public class ReservaServicioDetalleDAO implements IReservaServicioDetalleDAO {
         if (idReserva <= 0) {
             return false;
         }
-        if (!DatabaseConfig.isDbAvailable()) {
-            return MOCK_DETALLES.removeIf(d -> d.getIdReserva() != null && d.getIdReserva() == idReserva);
-        }
         String sql = "DELETE FROM reserva_servicios_detalle WHERE id_reserva = ?";
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -123,8 +91,7 @@ public class ReservaServicioDetalleDAO implements IReservaServicioDetalleDAO {
             ps.executeUpdate();
             return true;
         } catch (SQLException e) {
-            LOGGER.error("Error al eliminar servicios de reserva {}: {}", idReserva, e.getMessage());
-            return false;
+            throw new DataAccessException("Error al eliminar servicios de reserva", e);
         }
     }
 }

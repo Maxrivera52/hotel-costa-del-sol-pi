@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS servicios_adicionales CASCADE;
 DROP TABLE IF EXISTS platos_restaurante CASCADE;
 DROP TABLE IF EXISTS paquete_detalles CASCADE;
 DROP TABLE IF EXISTS auditoria CASCADE;
+DROP TABLE IF EXISTS comprobantes CASCADE;
 DROP TABLE IF EXISTS pagos CASCADE;
 DROP TABLE IF EXISTS huespedes_estancia CASCADE;
 DROP TABLE IF EXISTS estancias CASCADE;
@@ -212,6 +213,29 @@ CREATE TABLE pagos (
     fecha_pago TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 7.1. Comprobantes de pago emitidos (Boleta de Venta / Factura)
+-- Cada pago verificado genera un comprobante. Se guarda una copia de los datos del receptor y de los
+-- importes (los precios incluyen IGV 18%) para que el PDF pueda regenerarse identico en cualquier momento.
+CREATE TABLE comprobantes (
+    id_comprobante SERIAL PRIMARY KEY,
+    id_pago INT NOT NULL UNIQUE REFERENCES pagos(id_pago) ON DELETE CASCADE,
+    id_reserva INT NOT NULL REFERENCES reservas(id_reserva) ON DELETE CASCADE,
+    tipo VARCHAR(10) NOT NULL CHECK (tipo IN ('BOLETA', 'FACTURA')),
+    serie VARCHAR(4) NOT NULL,
+    numero INT NOT NULL,
+    receptor_nombre VARCHAR(150) NOT NULL,
+    receptor_documento_tipo VARCHAR(20) NOT NULL,
+    receptor_documento_numero VARCHAR(25) NOT NULL,
+    receptor_direccion VARCHAR(200),
+    descripcion VARCHAR(255) NOT NULL,
+    valor_venta NUMERIC(10,2) NOT NULL,
+    igv NUMERIC(10,2) NOT NULL,
+    total NUMERIC(10,2) NOT NULL,
+    id_usuario_emisor INT REFERENCES usuarios(id_usuario),
+    fecha_emision TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_comprobantes_serie_numero UNIQUE (serie, numero)
+);
+
 -- 8. Bitacora de Auditoria y Seguridad
 CREATE TABLE auditoria (
     id_auditoria SERIAL PRIMARY KEY,
@@ -230,6 +254,7 @@ CREATE INDEX idx_pagos_operacion ON pagos (numero_operacion);
 -- ventanilla sin numero de operacion se guardan como 'OP-DIRECTO' y quedan fuera de la restriccion.
 CREATE UNIQUE INDEX uq_pagos_numero_operacion ON pagos (LOWER(TRIM(numero_operacion)))
     WHERE numero_operacion IS NOT NULL AND TRIM(numero_operacion) <> '' AND numero_operacion <> 'OP-DIRECTO';
+CREATE INDEX idx_comprobantes_reserva ON comprobantes (id_reserva);
 CREATE INDEX idx_bloqueos_hab_fechas ON bloqueos_habitacion (id_habitacion, activo, fecha_inicio, fecha_fin);
 CREATE INDEX idx_paquete_detalles_paquete ON paquete_detalles (id_paquete, orden);
 CREATE INDEX idx_reserva_servicios_reserva ON reserva_servicios_detalle (id_reserva);
@@ -345,6 +370,11 @@ INSERT INTO pagos (id_reserva, monto, metodo_pago, numero_operacion, comprobante
 (1, 240.00, 'TARJETA_CREDITO', 'OP-908123', 'VOUCHER-102.pdf', 'VERIFICADO', 2),
 (2, 1040.00, 'TRANSFERENCIA_BANCARIA', 'BCP-445512', 'VOUCHER-401.pdf', 'VERIFICADO', 2),
 (3, 540.00, 'YAPE_PLIN', 'YP-778899', 'VOUCHER-201.png', 'VERIFICADO', 2);
+
+INSERT INTO comprobantes (id_pago, id_reserva, tipo, serie, numero, receptor_nombre, receptor_documento_tipo, receptor_documento_numero, descripcion, valor_venta, igv, total, id_usuario_emisor) VALUES
+(1, 1, 'BOLETA', 'B001', 1, 'Joel Cori Alarcon', 'DNI', '70334455', 'Servicio de hospedaje - Reserva WYN-2026-A102BC - Habitacion Simple Confort', 203.39, 36.61, 240.00, 2),
+(2, 2, 'BOLETA', 'B001', 2, 'Piero', 'DNI', '70445566', 'Servicio de hospedaje - Reserva WYN-2026-D401EF - Suite Junior Costa del Sol', 881.36, 158.64, 1040.00, 2),
+(3, 3, 'BOLETA', 'B001', 3, 'Joel Cori Alarcon', 'DNI', '70334455', 'Servicio de hospedaje - Reserva WYN-2026-P201GH - Habitacion Matrimonial Deluxe', 457.63, 82.37, 540.00, 2);
 
 INSERT INTO auditoria (id_usuario, modulo, accion, descripcion, ip_address) VALUES
 (1, 'SEGURIDAD', 'INIT_SYSTEM', 'Inicializacion de arquitectura MVC, DAO, SOLID y componentes del Proyecto Integrador', '127.0.0.1'),

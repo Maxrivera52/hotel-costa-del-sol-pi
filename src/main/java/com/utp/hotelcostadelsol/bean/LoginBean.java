@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.Rol;
 import com.utp.hotelcostadelsol.service.AuthService;
@@ -74,11 +74,7 @@ public class LoginBean implements Serializable {
         } catch (IllegalStateException ex) {
             FacesContext fc = FacesContext.getCurrentInstance();
             if (fc != null) {
-                fc.addMessage(null, new FacesMessage(
-                        FacesMessage.SEVERITY_ERROR,
-                        "Acceso Bloqueado Temporalmente",
-                        ex.getMessage()
-                ));
+                ErrorSistema.notificar("Acceso Bloqueado Temporalmente", ex);
             }
             return null;
         }

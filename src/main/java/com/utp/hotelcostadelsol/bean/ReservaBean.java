@@ -1,10 +1,10 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
 import com.utp.hotelcostadelsol.dao.UsuarioDAO;
+import com.utp.hotelcostadelsol.model.dto.ComprobanteDTO;
 import com.utp.hotelcostadelsol.model.dto.CotizacionDTO;
 import com.utp.hotelcostadelsol.model.dto.DisponibilidadDTO;
-import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
@@ -18,6 +18,7 @@ import com.utp.hotelcostadelsol.security.Rol;
 import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.CatalogoComercialService;
 import com.utp.hotelcostadelsol.service.ComprobantePdfService;
+import com.utp.hotelcostadelsol.service.ComprobanteService;
 import com.utp.hotelcostadelsol.service.ExcelExportService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
 import com.utp.hotelcostadelsol.service.IComprobantePdfService;
@@ -40,6 +41,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -54,14 +56,16 @@ public class ReservaBean implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservaBean.class);
 
-    private List<ReservaDTO> listaReservas;
-    private List<TipoHabitacionDTO> listaTipos;
-    private List<HabitacionDTO> habitacionesDisponibles;
-    private List<PaqueteDTO> listaPaquetes;
-    private List<ServicioAdicionalDTO> listaServiciosAdicionales;
+    private List<ReservaDTO> listaReservas = new ArrayList<>();
+    private List<TipoHabitacionDTO> listaTipos = new ArrayList<>();
+    private List<HabitacionDTO> habitacionesDisponibles = new ArrayList<>();
+    private List<PaqueteDTO> listaPaquetes = new ArrayList<>();
+    private List<ServicioAdicionalDTO> listaServiciosAdicionales = new ArrayList<>();
     private List<String> serviciosSeleccionadosIds = new ArrayList<>();
     /** Clientes activos entre los que el personal operativo elige al titular de la reserva. */
     private List<UsuarioDTO> listaClientes = new ArrayList<>();
+    /** Comprobantes emitidos (boletas / facturas) agrupados por reserva, para ofrecer su descarga. */
+    private Map<Integer, List<ComprobanteDTO>> comprobantesPorReserva = new HashMap<>();
 
     // Buscador de disponibilidad (CU04)
     private String busquedaCheckinStr;
@@ -97,7 +101,7 @@ public class ReservaBean implements Serializable {
     private int pendientes;
     private int confirmadas;
     private int enCheckin;
-    private BigDecimal ingresosTotales;
+    private BigDecimal ingresosTotales = BigDecimal.ZERO;
 
     private final ReservaService reservaService = new ReservaService();
     private final HabitacionService habitacionService = new HabitacionService();
@@ -105,6 +109,7 @@ public class ReservaBean implements Serializable {
     private final CatalogoComercialService catalogoService = new CatalogoComercialService();
     private final IReporteExportService exportService = new ExcelExportService();
     private final IComprobantePdfService pdfService = new ComprobantePdfService();
+    private final ComprobanteService comprobanteService = new ComprobanteService();
     private final IUsuarioDAO usuarioDAO = new UsuarioDAO();
     private final UsuarioService usuarioService = new UsuarioService();
 
@@ -115,7 +120,7 @@ public class ReservaBean implements Serializable {
         this.busquedaHuespedes = 1;
         reiniciarFormulario();
         preseleccionarPaqueteDesdeUrl();
-        cargarDatos();
+        ErrorSistema.cargar(this::cargarDatos);
     }
 
     private void preseleccionarPaqueteDesdeUrl() {
@@ -169,6 +174,7 @@ public class ReservaBean implements Serializable {
             this.listaPaquetes = new ArrayList<>();
             this.listaServiciosAdicionales = new ArrayList<>();
             this.listaClientes = new ArrayList<>();
+            this.comprobantesPorReserva = new HashMap<>();
             this.totalReservas = 0;
             this.pendientes = 0;
             this.confirmadas = 0;
@@ -196,11 +202,18 @@ public class ReservaBean implements Serializable {
                 try {
                     r.setMontoPagado(recepcionService.obtenerTotalPagado(r.getIdReserva()));
                     r.setSaldoPendiente(recepcionService.calcularSaldoPendiente(r.getIdReserva()));
-                } catch (Exception ex) {
+                } catch (IllegalArgumentException ex) {
+                    // Solo se tolera que la reserva ya no exista; una falla de base de datos debe avisarse
                     LOGGER.debug("No se pudo calcular saldo para reserva {}: {}", r.getIdReserva(), ex.getMessage());
                 }
             }
         }
+
+        Map<Integer, List<ComprobanteDTO>> porReserva = new HashMap<>();
+        for (ComprobanteDTO comp : comprobanteService.listarVisiblesPara(sesion)) {
+            porReserva.computeIfAbsent(comp.getIdReserva(), k -> new ArrayList<>()).add(comp);
+        }
+        this.comprobantesPorReserva = porReserva;
 
         this.listaTipos = habitacionService.listarTipos();
         this.habitacionesDisponibles = habitacionService.listarDisponibles();
@@ -236,7 +249,7 @@ public class ReservaBean implements Serializable {
         } catch (Exception e) {
             this.resultadosDisponibilidad = new ArrayList<>();
             this.busquedaEjecutada = true;
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error en Búsqueda", e.getMessage());
+            ErrorSistema.notificar("Error en Búsqueda", e);
         }
     }
 
@@ -269,7 +282,7 @@ public class ReservaBean implements Serializable {
             agregarMensaje(FacesMessage.SEVERITY_INFO, "Cotización Calculada",
                     "Estancia de " + cotizacionActual.getNoches() + " noche(s) - Total estimado: S/ " + cotizacionActual.getMontoTotal());
         } catch (Exception e) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Validación", e.getMessage());
+            ErrorSistema.notificar("Validación", e);
         }
     }
 
@@ -309,7 +322,7 @@ public class ReservaBean implements Serializable {
             cargarDatos();
         } catch (Exception e) {
             LOGGER.warn("Error de validacion al crear reserva: {}", e.getMessage());
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error de Validación", e.getMessage());
+            ErrorSistema.notificar("Error de Validación", e);
         }
     }
 
@@ -385,7 +398,7 @@ public class ReservaBean implements Serializable {
             this.reservaEnEdicion = null;
             cargarDatos();
         } catch (Exception e) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error al Modificar", e.getMessage());
+            ErrorSistema.notificar("Error al Modificar", e);
         }
     }
 
@@ -425,26 +438,33 @@ public class ReservaBean implements Serializable {
             byte[] pdf = pdfService.generarVoucherReservaPdf(res, cliente);
             enviarPdfResponse(pdf, "Voucher_" + res.getCodigoReserva() + ".pdf");
         } catch (Exception e) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error PDF", e.getMessage());
+            ErrorSistema.notificar("Error PDF", e);
         }
     }
 
-    public void descargarBoletaPdf(ReservaDTO res) {
-        if (res == null || res.getIdReserva() == null) {
-            return;
-        }
-        if (!puedeOperarSobre(res, "Solo puede descargar comprobantes de sus propias reservas.")) {
+    /**
+     * Descarga el PDF de una boleta o factura ya emitida. El comprobante se vuelve a leer de la base de
+     * datos y el servicio comprueba que pertenezca a una reserva del cliente (o que sea personal operativo).
+     */
+    public void descargarComprobantePdf(ComprobanteDTO comp) {
+        if (comp == null || comp.getIdComprobante() == null || denegarSinSesion()) {
             return;
         }
         try {
-            UsuarioDTO cliente = res.getIdCliente() != null ? usuarioDAO.findById(res.getIdCliente()).orElse(null) : null;
-            List<PagoDTO> pagos = recepcionService.listarPagosPorReserva(res.getIdReserva());
-            EstanciaDTO est = recepcionService.buscarEstanciaPorReserva(res.getIdReserva()).orElse(null);
-            byte[] pdf = pdfService.generarComprobantePdf(res, cliente, pagos, est, false, null, null, null);
-            enviarPdfResponse(pdf, "Boleta_" + res.getCodigoReserva() + ".pdf");
+            ComprobanteDTO almacenado = comprobanteService.obtenerParaDescarga(comp.getIdComprobante(), obtenerUsuarioSesion());
+            byte[] pdf = pdfService.generarComprobantePdf(almacenado);
+            enviarPdfResponse(pdf, (almacenado.isFactura() ? "Factura_" : "Boleta_") + almacenado.getNumeroCompleto() + ".pdf");
         } catch (Exception e) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error PDF", e.getMessage());
+            ErrorSistema.notificar("Error PDF", e);
         }
+    }
+
+    /** Comprobantes emitidos para la reserva indicada (vacio si aun no registra pagos verificados). */
+    public List<ComprobanteDTO> comprobantesDe(ReservaDTO res) {
+        if (res == null || res.getIdReserva() == null) {
+            return List.of();
+        }
+        return comprobantesPorReserva.getOrDefault(res.getIdReserva(), List.of());
     }
 
     public void cancelar(ReservaDTO reserva) {

@@ -5,8 +5,6 @@ import com.google.common.collect.ImmutableList;
 import com.utp.hotelcostadelsol.config.DatabaseConfig;
 import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -25,21 +23,7 @@ import java.util.Optional;
  */
 public class EstanciaDAO implements IEstanciaDAO {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(EstanciaDAO.class);
-    private static final List<EstanciaDTO> MOCK_ESTANCIAS = new ArrayList<>();
-
-    static {
-        MOCK_ESTANCIAS.add(new EstanciaDTO(1, 1, "WYN-2026-A102BC", "Joel Cori Alarcón", "102",
-                LocalDateTime.now().minusDays(1), null, "KEY-RFID-102A", new BigDecimal("35.00"), "Huesped instalado sin novedades"));
-        MOCK_ESTANCIAS.add(new EstanciaDTO(2, 2, "WYN-2026-D401EF", "Joel Cori Alarcón", "401",
-                LocalDateTime.now().minusHours(5), null, "KEY-RFID-401B", new BigDecimal("80.00"), "Amenidades VIP entregadas en Suite Junior"));
-    }
-
     public List<EstanciaDTO> findAll() {
-        if (!DatabaseConfig.isDbAvailable()) {
-            return ImmutableList.copyOf(MOCK_ESTANCIAS);
-        }
-
         List<EstanciaDTO> list = new ArrayList<>();
         String sql = "SELECT e.id_estancia, e.id_reserva, r.codigo_reserva, u.nombre_completo AS nombre_huesped, " +
                      "       COALESCE(h.numero, '-') AS numero_habitacion, e.fecha_hora_checkin, e.fecha_hora_checkout, " +
@@ -70,8 +54,7 @@ public class EstanciaDAO implements IEstanciaDAO {
                 ));
             }
         } catch (SQLException e) {
-            LOGGER.error("Error al listar estancias desde PostgreSQL: {}", e.getMessage());
-            return ImmutableList.copyOf(MOCK_ESTANCIAS);
+            throw new DataAccessException("Error al listar estancias desde PostgreSQL", e);
         }
         return ImmutableList.copyOf(list);
     }
@@ -85,13 +68,6 @@ public class EstanciaDAO implements IEstanciaDAO {
     public EstanciaDTO save(EstanciaDTO estancia) {
         Preconditions.checkNotNull(estancia, "EstanciaDTO no puede ser nulo");
         Preconditions.checkArgument(StringUtils.isNotBlank(estancia.getLlaveAsignada()), "La llave asignada es obligatoria");
-
-        if (!DatabaseConfig.isDbAvailable()) {
-            estancia.setIdEstancia(MOCK_ESTANCIAS.size() + 1);
-            MOCK_ESTANCIAS.add(0, estancia);
-            LOGGER.info("Check-in registrado en memoria para reserva ID={} con llave={}", estancia.getIdReserva(), estancia.getLlaveAsignada());
-            return estancia;
-        }
 
         String sql = "INSERT INTO estancias (id_reserva, fecha_hora_checkin, llave_asignada, consumos_adicionales, observaciones, id_recepcionista_checkin) " +
                      "VALUES (?, ?, ?, ?, ?, ?)";
@@ -111,26 +87,11 @@ public class EstanciaDAO implements IEstanciaDAO {
             }
             return estancia;
         } catch (SQLException e) {
-            LOGGER.error("Error al registrar estancia en PostgreSQL: {}", e.getMessage());
-            throw new RuntimeException("Error al registrar check-in", e);
+            throw new DataAccessException("Error al registrar estancia en PostgreSQL", e);
         }
     }
 
     public boolean registrarCheckout(int idReserva, BigDecimal consumosAdicionales, String observaciones, int idRecepcionista) {
-        if (!DatabaseConfig.isDbAvailable()) {
-            for (EstanciaDTO e : MOCK_ESTANCIAS) {
-                if (e.getIdReserva() != null && e.getIdReserva() == idReserva) {
-                    e.setFechaHoraCheckout(LocalDateTime.now());
-                    e.setConsumosAdicionales(consumosAdicionales != null ? consumosAdicionales : BigDecimal.ZERO);
-                    e.setObservaciones(StringUtils.defaultIfBlank(observaciones, e.getObservaciones()));
-                    e.setIdRecepcionistaCheckout(idRecepcionista);
-                    LOGGER.info("Check-out registrado en memoria para reserva ID={}", idReserva);
-                    return true;
-                }
-            }
-            return false;
-        }
-
         String sql = "UPDATE estancias SET fecha_hora_checkout = ?, consumos_adicionales = ?, observaciones = ?, id_recepcionista_checkout = ? " +
                      "WHERE id_reserva = ?";
         try (Connection conn = DatabaseConfig.getConnection();
@@ -142,8 +103,7 @@ public class EstanciaDAO implements IEstanciaDAO {
             ps.setInt(5, idReserva);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
-            LOGGER.error("Error al registrar checkout para reserva ID={}: {}", idReserva, e.getMessage());
-            return false;
+            throw new DataAccessException("Error al registrar checkout para reserva", e);
         }
     }
 }

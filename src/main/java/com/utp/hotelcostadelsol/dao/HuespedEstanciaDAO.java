@@ -5,8 +5,6 @@ import com.google.common.collect.ImmutableList;
 import com.utp.hotelcostadelsol.config.DatabaseConfig;
 import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -21,23 +19,8 @@ import java.util.List;
  */
 public class HuespedEstanciaDAO implements IHuespedEstanciaDAO {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(HuespedEstanciaDAO.class);
-    private static final List<HuespedEstanciaDTO> MOCK_HUESPEDES = new ArrayList<>();
-
-    static {
-        MOCK_HUESPEDES.add(new HuespedEstanciaDTO(1, 1, "Joel Cori Alarcon", "DNI", "70334455", true));
-        MOCK_HUESPEDES.add(new HuespedEstanciaDTO(2, 2, "Piero", "DNI", "70445566", true));
-        MOCK_HUESPEDES.add(new HuespedEstanciaDTO(3, 2, "Maria Elena Ramos", "DNI", "45678912", false));
-    }
-
     @Override
     public List<HuespedEstanciaDTO> findByEstancia(int idEstancia) {
-        if (!DatabaseConfig.isDbAvailable()) {
-            return MOCK_HUESPEDES.stream()
-                    .filter(h -> h.getIdEstancia() != null && h.getIdEstancia() == idEstancia)
-                    .collect(ImmutableList.toImmutableList());
-        }
-
         List<HuespedEstanciaDTO> list = new ArrayList<>();
         String sql = "SELECT id_huesped_estancia, id_estancia, nombre_completo, documento_tipo, documento_numero, es_titular " +
                      "FROM huespedes_estancia WHERE id_estancia = ? ORDER BY es_titular DESC, id_huesped_estancia ASC";
@@ -51,19 +34,13 @@ public class HuespedEstanciaDAO implements IHuespedEstanciaDAO {
                 }
             }
         } catch (SQLException e) {
-            LOGGER.error("Error al consultar huespedes de estancia ID={}: {}", idEstancia, e.getMessage());
+            throw new DataAccessException("Error al consultar huespedes de estancia", e);
         }
         return ImmutableList.copyOf(list);
     }
 
     @Override
     public List<HuespedEstanciaDTO> findByReserva(int idReserva) {
-        if (!DatabaseConfig.isDbAvailable()) {
-            return new EstanciaDAO().findByReserva(idReserva)
-                    .map(est -> findByEstancia(est.getIdEstancia()))
-                    .orElse(ImmutableList.of());
-        }
-
         List<HuespedEstanciaDTO> list = new ArrayList<>();
         String sql = "SELECT he.id_huesped_estancia, he.id_estancia, he.nombre_completo, " +
                      "       he.documento_tipo, he.documento_numero, he.es_titular " +
@@ -81,7 +58,7 @@ public class HuespedEstanciaDAO implements IHuespedEstanciaDAO {
                 }
             }
         } catch (SQLException e) {
-            LOGGER.error("Error al consultar huespedes de reserva ID={}: {}", idReserva, e.getMessage());
+            throw new DataAccessException("Error al consultar huespedes de reserva", e);
         }
         return ImmutableList.copyOf(list);
     }
@@ -92,12 +69,6 @@ public class HuespedEstanciaDAO implements IHuespedEstanciaDAO {
         Preconditions.checkArgument(huesped.getIdEstancia() != null && huesped.getIdEstancia() > 0, "ID de estancia requerido");
         Preconditions.checkArgument(StringUtils.isNotBlank(huesped.getNombreCompleto()), "Nombre del huesped obligatorio");
         Preconditions.checkArgument(StringUtils.isNotBlank(huesped.getDocumentoNumero()), "Documento del huesped obligatorio");
-
-        if (!DatabaseConfig.isDbAvailable()) {
-            huesped.setIdHuespedEstancia(MOCK_HUESPEDES.size() + 1);
-            MOCK_HUESPEDES.add(huesped);
-            return huesped;
-        }
 
         String sql = "INSERT INTO huespedes_estancia (id_estancia, nombre_completo, documento_tipo, documento_numero, es_titular) " +
                      "VALUES (?, ?, ?, ?, ?)";
@@ -116,8 +87,7 @@ public class HuespedEstanciaDAO implements IHuespedEstanciaDAO {
             }
             return huesped;
         } catch (SQLException e) {
-            LOGGER.error("Error al guardar huesped de estancia: {}", e.getMessage());
-            throw new RuntimeException("Error al registrar huesped de estancia", e);
+            throw new DataAccessException("Error al guardar huesped de estancia", e);
         }
     }
 

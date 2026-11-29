@@ -21,7 +21,7 @@
                     </h2>
                     <p class="text-muted mb-0">
                         #{loginBean.esCliente
-                            ? 'Consulte disponibilidad por fechas, cotice, modifique o descargue el voucher/boleta PDF de sus reservas.'
+                            ? 'Consulte disponibilidad por fechas, cotice, modifique o descargue el voucher y los comprobantes (boleta o factura) de sus pagos.'
                             : 'Validaciones transaccionales sin solapamiento, edición, detalle de pagos y exportación Excel/PDF.'}
                     </p>
                 </div>
@@ -37,7 +37,7 @@
                 </h:panelGroup>
             </div>
 
-            <h:messages globalOnly="true" styleClass="alert alert-info list-unstyled py-2 px-3 mb-3"/>
+            <h:messages globalOnly="true" showDetail="true" styleClass="alert alert-info list-unstyled py-2 px-3 mb-3"/>
 
             <!-- Buscador de Disponibilidad por Fechas y Huéspedes (CU04) -->
             <div class="card shadow-sm border-0 mb-4">
@@ -452,7 +452,12 @@
                                         <h:commandButton value="Editar" action="#{reservaBean.seleccionarParaEditar(res)}" styleClass="btn btn-outline-warning btn-sm text-dark"
                                                          rendered="#{res.estado eq 'PENDIENTE' or res.estado eq 'CONFIRMADA'}"/>
                                         <h:commandButton value="Voucher PDF" action="#{reservaBean.descargarVoucherPdf(res)}" styleClass="btn btn-outline-dark btn-sm"/>
-                                        <h:commandButton value="Boleta PDF" action="#{reservaBean.descargarBoletaPdf(res)}" styleClass="btn btn-outline-success btn-sm"/>
+                                        <ui:repeat value="#{reservaBean.comprobantesDe(res)}" var="comp">
+                                            <h:commandButton value="#{comp.factura ? 'Factura' : 'Boleta'} #{comp.numeroCompleto}"
+                                                             action="#{reservaBean.descargarComprobantePdf(comp)}"
+                                                             title="Descargar comprobante en PDF (S/ #{comp.total})"
+                                                             styleClass="btn btn-outline-success btn-sm"/>
+                                        </ui:repeat>
                                         <h:commandButton value="Cancelar"
                                                          action="#{reservaBean.cancelar(res)}"
                                                          styleClass="btn btn-outline-danger btn-sm"

@@ -2,6 +2,7 @@ package com.utp.hotelcostadelsol.service;
 
 import com.google.common.base.Preconditions;
 import com.utp.hotelcostadelsol.dao.AuditoriaDAO;
+import com.utp.hotelcostadelsol.dao.DataAccessException;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
 import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
 import com.utp.hotelcostadelsol.dao.UsuarioDAO;
@@ -111,8 +112,13 @@ public class AuthService {
         if (usuario == null) {
             return;
         }
-        registrarAuditoria(usuario.getIdUsuario(), usuario.getUsername(), "LOGOUT",
-                "Cierre de sesion de " + usuario.getNombreCompleto());
+        try {
+            registrarAuditoria(usuario.getIdUsuario(), usuario.getUsername(), "LOGOUT",
+                    "Cierre de sesion de " + usuario.getNombreCompleto());
+        } catch (DataAccessException e) {
+            // Salir del sistema nunca debe depender de la base de datos: la sesion se cierra igualmente
+            LOGGER.error("No se pudo registrar en bitacora el cierre de sesion de {}: {}", usuario.getUsername(), e.getMessage(), e);
+        }
     }
 
     /**

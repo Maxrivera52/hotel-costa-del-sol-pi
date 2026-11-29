@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.BloqueoHabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
@@ -22,6 +22,7 @@ import java.io.OutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -35,10 +36,10 @@ public class HabitacionBean implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = LoggerFactory.getLogger(HabitacionBean.class);
 
-    private List<HabitacionDTO> listaHabitaciones;
-    private List<TipoHabitacionDTO> listaTipos;
-    private List<TipoHabitacionDTO> todosTipos;
-    private List<BloqueoHabitacionDTO> bloqueosActivos;
+    private List<HabitacionDTO> listaHabitaciones = new ArrayList<>();
+    private List<TipoHabitacionDTO> listaTipos = new ArrayList<>();
+    private List<TipoHabitacionDTO> todosTipos = new ArrayList<>();
+    private List<BloqueoHabitacionDTO> bloqueosActivos = new ArrayList<>();
 
     private String filtroEstado = "";
     private Integer filtroTipo = 0;
@@ -67,7 +68,7 @@ public class HabitacionBean implements Serializable {
         reiniciarTipoEnEdicion();
         this.bloqueoInicioStr = LocalDate.now().plusDays(1).toString();
         this.bloqueoFinStr = LocalDate.now().plusDays(3).toString();
-        cargarDatos();
+        ErrorSistema.cargar(this::cargarDatos);
     }
 
     private void reiniciarNuevaHabitacion() {
@@ -137,7 +138,7 @@ public class HabitacionBean implements Serializable {
                 agregarMensajeError("Error", "No se pudo registrar la habitación.");
             }
         } catch (Exception e) {
-            agregarMensajeError("Validación", e.getMessage());
+            ErrorSistema.notificar("Validación", e);
         }
     }
 
@@ -167,7 +168,7 @@ public class HabitacionBean implements Serializable {
                 cargarDatos();
             }
         } catch (Exception e) {
-            agregarMensajeError("Error de Validación", e.getMessage());
+            ErrorSistema.notificar("Error de Validación", e);
         }
     }
 
@@ -188,7 +189,7 @@ public class HabitacionBean implements Serializable {
                 cargarDatos();
             }
         } catch (Exception e) {
-            agregarMensajeError("Operación Rechazada", e.getMessage());
+            ErrorSistema.notificar("Operación Rechazada", e);
         }
     }
 
@@ -205,7 +206,7 @@ public class HabitacionBean implements Serializable {
                 agregarMensajeInfo("Estado Actualizado", "Habitación " + hab.getNumero() + " cambió a estado " + nuevoEstado);
             }
         } catch (IllegalArgumentException | IllegalStateException e) {
-            agregarMensajeError("Operación Rechazada", e.getMessage());
+            ErrorSistema.notificar("Operación Rechazada", e);
         }
     }
 
@@ -237,7 +238,7 @@ public class HabitacionBean implements Serializable {
             reiniciarTipoEnEdicion();
             cargarDatos();
         } catch (Exception e) {
-            agregarMensajeError("Error en Categoría", e.getMessage());
+            ErrorSistema.notificar("Error en Categoría", e);
         }
     }
 
@@ -258,7 +259,7 @@ public class HabitacionBean implements Serializable {
             this.bloqueoMotivo = null;
             cargarDatos();
         } catch (Exception e) {
-            agregarMensajeError("No se pudo programar bloqueo", e.getMessage());
+            ErrorSistema.notificar("No se pudo programar bloqueo", e);
         }
     }
 

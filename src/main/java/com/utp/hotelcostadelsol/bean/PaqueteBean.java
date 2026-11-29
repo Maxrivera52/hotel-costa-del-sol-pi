@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.PaqueteDTO;
 import com.utp.hotelcostadelsol.model.dto.ServicioAdicionalDTO;
 import com.utp.hotelcostadelsol.service.CatalogoComercialService;
@@ -8,6 +8,7 @@ import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,13 +21,13 @@ public class PaqueteBean implements Serializable {
 
     private final CatalogoComercialService catalogoService = new CatalogoComercialService();
 
-    private List<PaqueteDTO> listaPaquetes;
-    private List<ServicioAdicionalDTO> listaServicios;
+    private List<PaqueteDTO> listaPaquetes = new ArrayList<>();
+    private List<ServicioAdicionalDTO> listaServicios = new ArrayList<>();
     private PaqueteDTO paqueteSeleccionado;
 
     @PostConstruct
     public void init() {
-        cargarCatalogo();
+        ErrorSistema.cargar(this::cargarCatalogo);
     }
 
     public void cargarCatalogo() {

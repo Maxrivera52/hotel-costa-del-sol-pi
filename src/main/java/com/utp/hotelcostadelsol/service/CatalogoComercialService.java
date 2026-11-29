@@ -3,6 +3,7 @@ package com.utp.hotelcostadelsol.service;
 import com.google.common.base.Preconditions;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.google.common.util.concurrent.UncheckedExecutionException;
 import com.utp.hotelcostadelsol.dao.IPaqueteDAO;
 import com.utp.hotelcostadelsol.dao.IPlatoRestauranteDAO;
 import com.utp.hotelcostadelsol.dao.IServicioAdicionalDAO;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Servicio de negocio para el catalogo comercial (paquetes, carta de restaurante y servicios adicionales),
@@ -53,11 +55,7 @@ public class CatalogoComercialService {
     }
 
     public List<PaqueteDTO> listarPaquetes() {
-        try {
-            return cachePaquetes.get("ACTIVOS", paqueteDAO::findAllActivos);
-        } catch (ExecutionException e) {
-            return paqueteDAO.findAllActivos();
-        }
+        return desdeCache(cachePaquetes, "ACTIVOS", paqueteDAO::findAllActivos);
     }
 
     public Optional<PaqueteDTO> buscarPaquetePorId(int idPaquete) {
@@ -82,11 +80,7 @@ public class CatalogoComercialService {
     }
 
     public List<PlatoRestauranteDTO> listarPlatos() {
-        try {
-            return cachePlatos.get("TODOS", platoDAO::findAllActivos);
-        } catch (ExecutionException e) {
-            return platoDAO.findAllActivos();
-        }
+        return desdeCache(cachePlatos, "TODOS", platoDAO::findAllActivos);
     }
 
     public List<PlatoRestauranteDTO> listarPlatosPorCategoria(String categoria) {
@@ -94,19 +88,11 @@ public class CatalogoComercialService {
             return listarPlatos();
         }
         String clean = categoria.trim().toLowerCase();
-        try {
-            return cachePlatos.get("CAT_" + clean, () -> platoDAO.findByCategoria(clean));
-        } catch (ExecutionException e) {
-            return platoDAO.findByCategoria(clean);
-        }
+        return desdeCache(cachePlatos, "CAT_" + clean, () -> platoDAO.findByCategoria(clean));
     }
 
     public List<ServicioAdicionalDTO> listarServiciosAdicionales() {
-        try {
-            return cacheServicios.get("ACTIVOS", servicioDAO::findAllActivos);
-        } catch (ExecutionException e) {
-            return servicioDAO.findAllActivos();
-        }
+        return desdeCache(cacheServicios, "ACTIVOS", servicioDAO::findAllActivos);
     }
 
     public Optional<ServicioAdicionalDTO> buscarServicioPorId(int idServicio) {
@@ -117,6 +103,23 @@ public class CatalogoComercialService {
                 .filter(s -> s.getIdServicio() != null && s.getIdServicio() == idServicio)
                 .findFirst()
                 .or(() -> servicioDAO.findById(idServicio));
+    }
+
+    /**
+     * Lee de la cache y, si el cargador falla, propaga su excepcion original (por ejemplo
+     * DataAccessException) en lugar de la envoltura de Guava. Un cargador fallido no deja nada en cache.
+     */
+    private static <T> T desdeCache(Cache<String, T> cache, String clave, Supplier<T> cargador) {
+        try {
+            return cache.get(clave, cargador::get);
+        } catch (UncheckedExecutionException e) {
+            if (e.getCause() instanceof RuntimeException causa) {
+                throw causa;
+            }
+            throw e;
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("No se pudo cargar el catalogo comercial.", e.getCause());
+        }
     }
 
     public void invalidarCache() {

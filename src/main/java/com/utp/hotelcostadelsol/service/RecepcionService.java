@@ -20,6 +20,7 @@ import com.utp.hotelcostadelsol.dao.PagoDAO;
 import com.utp.hotelcostadelsol.dao.ReservaDAO;
 import com.utp.hotelcostadelsol.dao.UsuarioDAO;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
+import com.utp.hotelcostadelsol.model.dto.DatosComprobante;
 import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
@@ -52,32 +53,34 @@ public class RecepcionService {
     private final IHuespedEstanciaDAO huespedEstanciaDAO;
     private final IBloqueoHabitacionDAO bloqueoHabitacionDAO;
     private final IUsuarioDAO usuarioDAO;
+    private final ComprobanteService comprobanteService;
     private final TransactionRunner transactionRunner;
 
     public RecepcionService() {
         this(new ReservaDAO(), new HabitacionDAO(), new EstanciaDAO(), new PagoDAO(),
                 new AuditoriaDAO(), new HuespedEstanciaDAO(), new BloqueoHabitacionDAO(), new UsuarioDAO(),
-                DatabaseConfig::executeInTransaction);
+                new ComprobanteService(), DatabaseConfig::executeInTransaction);
     }
 
     public RecepcionService(IReservaDAO reservaDAO, IHabitacionDAO habitacionDAO,
                             IEstanciaDAO estanciaDAO, IPagoDAO pagoDAO, IAuditoriaDAO auditoriaDAO) {
         this(reservaDAO, habitacionDAO, estanciaDAO, pagoDAO, auditoriaDAO,
                 new HuespedEstanciaDAO(), new BloqueoHabitacionDAO(), new UsuarioDAO(),
-                TransactionRunner::directExecute);
+                new ComprobanteService(), TransactionRunner::directExecute);
     }
 
     public RecepcionService(IReservaDAO reservaDAO, IHabitacionDAO habitacionDAO,
                             IEstanciaDAO estanciaDAO, IPagoDAO pagoDAO, IAuditoriaDAO auditoriaDAO,
                             IHuespedEstanciaDAO huespedEstanciaDAO, TransactionRunner transactionRunner) {
         this(reservaDAO, habitacionDAO, estanciaDAO, pagoDAO, auditoriaDAO, huespedEstanciaDAO,
-                new BloqueoHabitacionDAO(), new UsuarioDAO(), transactionRunner);
+                new BloqueoHabitacionDAO(), new UsuarioDAO(), new ComprobanteService(), transactionRunner);
     }
 
     public RecepcionService(IReservaDAO reservaDAO, IHabitacionDAO habitacionDAO,
                             IEstanciaDAO estanciaDAO, IPagoDAO pagoDAO, IAuditoriaDAO auditoriaDAO,
                             IHuespedEstanciaDAO huespedEstanciaDAO, IBloqueoHabitacionDAO bloqueoHabitacionDAO,
-                            IUsuarioDAO usuarioDAO, TransactionRunner transactionRunner) {
+                            IUsuarioDAO usuarioDAO, ComprobanteService comprobanteService,
+                            TransactionRunner transactionRunner) {
         this.reservaDAO = Preconditions.checkNotNull(reservaDAO, "IReservaDAO requerido");
         this.habitacionDAO = Preconditions.checkNotNull(habitacionDAO, "IHabitacionDAO requerido");
         this.estanciaDAO = Preconditions.checkNotNull(estanciaDAO, "IEstanciaDAO requerido");
@@ -86,6 +89,7 @@ public class RecepcionService {
         this.huespedEstanciaDAO = Preconditions.checkNotNull(huespedEstanciaDAO, "IHuespedEstanciaDAO requerido");
         this.bloqueoHabitacionDAO = Preconditions.checkNotNull(bloqueoHabitacionDAO, "IBloqueoHabitacionDAO requerido");
         this.usuarioDAO = Preconditions.checkNotNull(usuarioDAO, "IUsuarioDAO requerido");
+        this.comprobanteService = Preconditions.checkNotNull(comprobanteService, "ComprobanteService requerido");
         this.transactionRunner = Preconditions.checkNotNull(transactionRunner, "TransactionRunner requerido");
     }
 
@@ -113,10 +117,25 @@ public class RecepcionService {
     }
 
     /**
-     * Verifica y registra un pago o voucher asociado a una reserva (CU10 / RN07).
+     * Verifica y registra un pago asociado a una reserva emitiendo una Boleta de Venta (CU10 / RN07).
      */
     public PagoDTO verificarPago(int idReserva, BigDecimal monto, String metodoPago,
                                  String numeroOperacion, String comprobanteVoucher, int idRecepcionista) {
+        return verificarPago(idReserva, monto, metodoPago, numeroOperacion, comprobanteVoucher,
+                idRecepcionista, DatosComprobante.boleta());
+    }
+
+    /**
+     * Verifica y registra un pago asociado a una reserva y, en la misma transaccion, emite y almacena
+     * su comprobante (Boleta o Factura segun los datos indicados). Si la Factura no puede emitirse,
+     * el pago tampoco se registra.
+     */
+    public PagoDTO verificarPago(int idReserva, BigDecimal monto, String metodoPago,
+                                 String numeroOperacion, String comprobanteVoucher, int idRecepcionista,
+                                 DatosComprobante datosComprobante) {
+        DatosComprobante datos = datosComprobante != null ? datosComprobante : DatosComprobante.boleta();
+        comprobanteService.validarDatos(datos);
+
         return transactionRunner.execute(() -> {
             ReservaDTO reserva = reservaDAO.findById(idReserva)
                     .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada con ID: " + idReserva));
@@ -156,6 +175,7 @@ public class RecepcionService {
             pago.setFechaPago(LocalDateTime.now());
 
             PagoDTO guardado = pagoDAO.save(pago);
+            comprobanteService.emitir(reserva, guardado, datos, idRecepcionista);
 
             if ("PENDIENTE".equalsIgnoreCase(reserva.getEstado())) {
                 reservaDAO.updateEstado(idReserva, "CONFIRMADA");

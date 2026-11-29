@@ -100,7 +100,7 @@ class ViewExpiredExceptionHandlerTest {
         ViewExpiredExceptionHandlerFactory factory = new ViewExpiredExceptionHandlerFactory(parentFactory);
         ExceptionHandler result = factory.getExceptionHandler();
 
-        assertInstanceOf(ViewExpiredExceptionHandler.class, result);
+        assertInstanceOf(ViewExpiredExceptionHandler.class, ((DataAccessExceptionHandler) result).getWrapped());
         verify(parentFactory).getExceptionHandler();
     }
 

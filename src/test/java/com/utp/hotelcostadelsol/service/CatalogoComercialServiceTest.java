@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.service;
-
+import com.utp.hotelcostadelsol.dao.DataAccessException;
 import com.utp.hotelcostadelsol.dao.IPaqueteDAO;
 import com.utp.hotelcostadelsol.dao.IPlatoRestauranteDAO;
 import com.utp.hotelcostadelsol.dao.IServicioAdicionalDAO;
@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -100,5 +101,36 @@ class CatalogoComercialServiceTest {
         assertEquals("Paquete Matrimonial", paq.get().getTitulo());
         assertTrue(srv.isPresent());
         assertEquals(new BigDecimal("150.00"), srv.get().getPrecio());
+    }
+
+    @Test
+    @DisplayName("Una falla de base de datos al cargar paquetes se propaga tal cual, sin envolverla la cache")
+    void shouldPropagateDataAccessFailureWhenLoadingPackages() {
+        DataAccessException falla = new DataAccessException("Error al consultar paquetes", new SQLException("down"));
+        when(paqueteDAO.findAllActivos()).thenThrow(falla);
+
+        DataAccessException lanzada = assertThrows(DataAccessException.class, () -> catalogoService.listarPaquetes());
+
+        assertSame(falla, lanzada);
+    }
+
+    @Test
+    @DisplayName("Una falla de base de datos al cargar la carta se propaga tal cual")
+    void shouldPropagateDataAccessFailureWhenLoadingDishes() {
+        DataAccessException falla = new DataAccessException("Error al listar platos", new SQLException("down"));
+        when(platoDAO.findAllActivos()).thenThrow(falla);
+        when(platoDAO.findByCategoria("cena")).thenThrow(falla);
+
+        assertSame(falla, assertThrows(DataAccessException.class, () -> catalogoService.listarPlatos()));
+        assertSame(falla, assertThrows(DataAccessException.class, () -> catalogoService.listarPlatosPorCategoria("cena")));
+    }
+
+    @Test
+    @DisplayName("Una falla de base de datos al cargar servicios adicionales se propaga tal cual")
+    void shouldPropagateDataAccessFailureWhenLoadingServices() {
+        DataAccessException falla = new DataAccessException("Error al listar servicios", new SQLException("down"));
+        when(servicioDAO.findAllActivos()).thenThrow(falla);
+
+        assertSame(falla, assertThrows(DataAccessException.class, () -> catalogoService.listarServiciosAdicionales()));
     }
 }

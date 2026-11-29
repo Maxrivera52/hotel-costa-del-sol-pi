@@ -17,7 +17,6 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -27,16 +26,6 @@ import java.util.List;
 public class AuditoriaDAO implements IAuditoriaDAO {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuditoriaDAO.class);
-    private static final List<AuditoriaDTO> MOCK_AUDITORIA = new ArrayList<>();
-
-    static {
-        MOCK_AUDITORIA.add(new AuditoriaDTO(1, 1, "admin", "SEGURIDAD", "INIT_SYSTEM",
-                "Inicialización de arquitectura MVC, DAO, SOLID y componentes del Proyecto Integrador", "127.0.0.1", LocalDateTime.now().minusHours(4)));
-        MOCK_AUDITORIA.add(new AuditoriaDTO(2, 2, "recepcion", "RECEPCION", "CHECK_IN",
-                "Check-in registrado para reserva WYN-2026-A102BC en habitacion 102", "192.168.1.15", LocalDateTime.now().minusHours(2)));
-        MOCK_AUDITORIA.add(new AuditoriaDTO(3, 2, "recepcion", "RECEPCION", "VERIFICAR_PAGO",
-                "Pago verificado por S/ 1040.00 para reserva WYN-2026-D401EF", "192.168.1.15", LocalDateTime.now().minusMinutes(45)));
-    }
 
     /**
      * IP que se registrara para el evento: la indicada en el DTO o, si falta, la de la peticion HTTP en curso.
@@ -66,15 +55,6 @@ public class AuditoriaDAO implements IAuditoriaDAO {
                 ipEfectiva,
                 auditoria.getDescripcion());
 
-        if (!DatabaseConfig.isDbAvailable()) {
-            auditoria.setIdAuditoria(MOCK_AUDITORIA.size() + 1);
-            if (StringUtils.isBlank(auditoria.getUsername())) {
-                auditoria.setUsername(auditoria.getIdUsuario() != null && auditoria.getIdUsuario() == 1 ? "admin" : "recepcion");
-            }
-            MOCK_AUDITORIA.add(0, auditoria);
-            return;
-        }
-
         String sql = "INSERT INTO auditoria (id_usuario, modulo, accion, descripcion, ip_address, fecha_hora) " +
                      "VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseConfig.getConnection();
@@ -92,8 +72,7 @@ public class AuditoriaDAO implements IAuditoriaDAO {
             ps.setTimestamp(6, Timestamp.valueOf(auditoria.getFechaHora() != null ? auditoria.getFechaHora() : LocalDateTime.now()));
             ps.executeUpdate();
         } catch (SQLException e) {
-            LOGGER.error("Error al persistir evento de auditoria en PostgreSQL: {}", e.getMessage());
-            MOCK_AUDITORIA.add(0, auditoria);
+            throw new DataAccessException("Error al persistir evento de auditoria en PostgreSQL", e);
         }
     }
 
@@ -105,13 +84,6 @@ public class AuditoriaDAO implements IAuditoriaDAO {
      */
     public List<AuditoriaDTO> listarRecientes(int limit) {
         int max = limit > 0 ? limit : 25;
-        if (!DatabaseConfig.isDbAvailable()) {
-            return MOCK_AUDITORIA.stream()
-                    .sorted(Comparator.comparing(AuditoriaDTO::getFechaHora, Comparator.nullsLast(Comparator.reverseOrder())))
-                    .limit(max)
-                    .collect(ImmutableList.toImmutableList());
-        }
-
         List<AuditoriaDTO> list = new ArrayList<>();
         String sql = "SELECT a.id_auditoria, a.id_usuario, COALESCE(u.username, 'sistema') AS username, " +
                      "a.modulo, a.accion, a.descripcion, a.ip_address, a.fecha_hora " +
@@ -137,8 +109,7 @@ public class AuditoriaDAO implements IAuditoriaDAO {
                 }
             }
         } catch (SQLException e) {
-            LOGGER.error("Error al consultar bitacora de auditoria: {}", e.getMessage());
-            return ImmutableList.copyOf(MOCK_AUDITORIA);
+            throw new DataAccessException("Error al consultar bitacora de auditoria", e);
         }
         return ImmutableList.copyOf(list);
     }

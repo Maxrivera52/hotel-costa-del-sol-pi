@@ -5,7 +5,8 @@ import jakarta.faces.context.ExceptionHandlerFactory;
 
 /**
  * Fabrica JSF que envuelve el {@link ExceptionHandler} por defecto con
- * {@link ViewExpiredExceptionHandler} para recuperar vistas expiradas.
+ * {@link ViewExpiredExceptionHandler} para recuperar vistas expiradas y con
+ * {@link DataAccessExceptionHandler} para las fallas de base de datos no controladas.
  */
 public class ViewExpiredExceptionHandlerFactory extends ExceptionHandlerFactory {
 
@@ -15,6 +16,6 @@ public class ViewExpiredExceptionHandlerFactory extends ExceptionHandlerFactory 
 
     @Override
     public ExceptionHandler getExceptionHandler() {
-        return new ViewExpiredExceptionHandler(getWrapped().getExceptionHandler());
+        return new DataAccessExceptionHandler(new ViewExpiredExceptionHandler(getWrapped().getExceptionHandler()));
     }
 }

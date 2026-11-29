@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.ConsultaContactoDTO;
 import com.utp.hotelcostadelsol.model.dto.PaqueteDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
@@ -37,16 +37,18 @@ public class ContactoBean implements Serializable {
     private ConsultaContactoDTO nuevaConsulta;
     private String fechaCheckinStr;
     private String fechaCheckoutStr;
-    private List<TipoHabitacionDTO> listaTipos;
-    private List<PaqueteDTO> listaPaquetes;
-    private List<ConsultaContactoDTO> listaConsultas;
+    private List<TipoHabitacionDTO> listaTipos = new ArrayList<>();
+    private List<PaqueteDTO> listaPaquetes = new ArrayList<>();
+    private List<ConsultaContactoDTO> listaConsultas = new ArrayList<>();
 
     @PostConstruct
     public void init() {
         reiniciarFormulario();
-        cargarCatalogos();
-        preseleccionarDesdeUrl();
-        cargarConsultas();
+        ErrorSistema.cargar(() -> {
+            cargarCatalogos();
+            preseleccionarDesdeUrl();
+            cargarConsultas();
+        });
     }
 
     private void reiniciarFormulario() {
@@ -100,7 +102,7 @@ public class ContactoBean implements Serializable {
             reiniciarFormulario();
             cargarConsultas();
         } catch (Exception e) {
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error de Validación", e.getMessage());
+            ErrorSistema.notificar("Error de Validación", e);
         }
     }
 

@@ -41,7 +41,7 @@ public class SecurityFilter extends HttpFilter {
     private static final Set<String> PUBLIC_VIEWS = ImmutableSet.of(
             "/", "/index.xhtml", "/index.html", "/servicios.xhtml", "/paquetes.xhtml",
             "/restaurante.xhtml", "/acerca.xhtml", "/contacto.xhtml", "/login.xhtml",
-            "/registro.xhtml", "/acceso-denegado.xhtml"
+            "/registro.xhtml", "/acceso-denegado.xhtml", "/error.xhtml"
     );
 
     /** Vistas reservadas al Administrador. */

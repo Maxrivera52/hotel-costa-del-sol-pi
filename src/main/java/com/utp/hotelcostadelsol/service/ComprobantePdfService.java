@@ -11,8 +11,7 @@ import com.lowagie.text.Phrase;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
-import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
-import com.utp.hotelcostadelsol.model.dto.PagoDTO;
+import com.utp.hotelcostadelsol.model.dto.ComprobanteDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import org.apache.commons.lang3.StringUtils;
@@ -21,31 +20,25 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
-import java.util.List;
+import java.time.format.DateTimeFormatter;
 
 /**
- * Servicio para generar comprobantes electronicos PDF (Boleta de Venta, Factura con IGV 18%
- * y Voucher de Reserva) mediante OpenPDF (com.lowagie.text).
+ * Servicio que dibuja en PDF, mediante OpenPDF (com.lowagie.text), los comprobantes ya emitidos y
+ * almacenados (Boleta de Venta y Factura con IGV 18%) y el Voucher de Reserva.
  */
 public class ComprobantePdfService implements IComprobantePdfService {
 
     private static final Color BRAND_DARK = new Color(30, 42, 58);
     private static final Color BRAND_GOLD = new Color(199, 164, 75);
     private static final Color ROW_ALT = new Color(245, 247, 250);
-    private static final BigDecimal IGV_DIVISOR = new BigDecimal("1.18");
+    private static final DateTimeFormatter FECHA_EMISION = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     @Override
-    public byte[] generarComprobantePdf(ReservaDTO reserva, UsuarioDTO cliente, List<PagoDTO> pagos,
-                                        EstanciaDTO estancia, boolean esFactura,
-                                        String ruc, String razonSocial, String direccionFiscal) {
-        Preconditions.checkNotNull(reserva, "La reserva es obligatoria para emitir comprobante.");
-        if (esFactura) {
-            Preconditions.checkArgument(StringUtils.isNotBlank(ruc) && ruc.trim().length() == 11,
-                    "Para emitir Factura debe ingresar un RUC válido de 11 dígitos.");
-            Preconditions.checkArgument(StringUtils.isNotBlank(razonSocial),
-                    "Para emitir Factura debe ingresar la Razón Social.");
-        }
+    public byte[] generarComprobantePdf(ComprobanteDTO comprobante) {
+        Preconditions.checkNotNull(comprobante, "El comprobante es obligatorio para generar su PDF.");
+        Preconditions.checkArgument(comprobante.getNumero() != null && StringUtils.isNotBlank(comprobante.getSerie()),
+                "Solo se puede generar el PDF de un comprobante emitido y numerado.");
+        boolean esFactura = comprobante.isFactura();
 
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Document doc = new Document(PageSize.A4, 36, 36, 36, 36);
@@ -59,10 +52,9 @@ public class ComprobantePdfService implements IComprobantePdfService {
             Font normalFont = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.DARK_GRAY);
             Font headerTableFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, Color.WHITE);
 
-            String serie = esFactura ? "F001" : "B001";
-            int num = reserva.getIdReserva() != null ? reserva.getIdReserva() : 1;
-            String numeroDoc = String.format("%s-%06d", serie, num);
             String tipoDocTitulo = esFactura ? "FACTURA ELECTRÓNICA" : "BOLETA DE VENTA";
+            String fechaEmision = comprobante.getFechaEmision() != null
+                    ? comprobante.getFechaEmision().format(FECHA_EMISION) : "-";
 
             // Cabecera institucional
             PdfPTable header = new PdfPTable(2);
@@ -84,9 +76,9 @@ public class ComprobantePdfService implements IComprobantePdfService {
             rightHeader.setHorizontalAlignment(Element.ALIGN_RIGHT);
             Paragraph pTipo = new Paragraph(tipoDocTitulo, FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, BRAND_GOLD));
             pTipo.setAlignment(Element.ALIGN_RIGHT);
-            Paragraph pNum = new Paragraph(numeroDoc, FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, Color.WHITE));
+            Paragraph pNum = new Paragraph(comprobante.getNumeroCompleto(), FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, Color.WHITE));
             pNum.setAlignment(Element.ALIGN_RIGHT);
-            Paragraph pFecha = new Paragraph("Emisión: " + LocalDate.now(), FontFactory.getFont(FontFactory.HELVETICA, 8, Color.LIGHT_GRAY));
+            Paragraph pFecha = new Paragraph("Emisión: " + fechaEmision, FontFactory.getFont(FontFactory.HELVETICA, 8, Color.LIGHT_GRAY));
             pFecha.setAlignment(Element.ALIGN_RIGHT);
             rightHeader.addElement(pTipo);
             rightHeader.addElement(pNum);
@@ -96,72 +88,44 @@ public class ComprobantePdfService implements IComprobantePdfService {
             doc.add(header);
             doc.add(new Paragraph(" "));
 
-            // Datos del cliente / receptor
+            // Datos del receptor tal como se almacenaron al emitir
             PdfPTable infoTable = new PdfPTable(2);
             infoTable.setWidthPercentage(100);
             infoTable.setSpacingAfter(12);
 
-            String nombreReceptor = esFactura ? razonSocial.trim() : StringUtils.defaultIfBlank(reserva.getNombreCliente(), "Huésped");
-            String docReceptor = esFactura
-                    ? "RUC: " + ruc.trim()
-                    : (cliente != null && StringUtils.isNotBlank(cliente.getDocumentoNumero())
-                        ? StringUtils.defaultIfBlank(cliente.getDocumentoTipo(), "DNI") + ": " + cliente.getDocumentoNumero()
-                        : "Cliente registrado");
-            String dirReceptor = esFactura
-                    ? StringUtils.defaultIfBlank(direccionFiscal, "Lima / Chiclayo, Perú")
-                    : (cliente != null ? StringUtils.defaultIfBlank(cliente.getEmail(), "-") : "-");
+            String numeroDocumento = StringUtils.defaultIfBlank(comprobante.getReceptorDocumentoNumero(), "-");
+            String documentoReceptor = esFactura
+                    ? numeroDocumento
+                    : StringUtils.defaultIfBlank(comprobante.getReceptorDocumentoTipo(), "DOC") + ": " + numeroDocumento;
 
-            addInfoCell(infoTable, esFactura ? "RAZÓN SOCIAL" : "CLIENTE", nombreReceptor, boldFont, normalFont);
-            addInfoCell(infoTable, esFactura ? "RUC" : "DOCUMENTO", docReceptor, boldFont, normalFont);
-            addInfoCell(infoTable, esFactura ? "DIRECCIÓN FISCAL" : "CORREO", dirReceptor, boldFont, normalFont);
-            addInfoCell(infoTable, "CÓDIGO DE RESERVA", StringUtils.defaultString(reserva.getCodigoReserva()), boldFont, normalFont);
-            addInfoCell(infoTable, "CHECK-IN / CHECK-OUT",
-                    reserva.getFechaCheckin() + " al " + reserva.getFechaCheckout() + " (" + reserva.getCantidadNoches() + " noches)",
-                    boldFont, normalFont);
-            addInfoCell(infoTable, "HABITACIÓN",
-                    StringUtils.defaultString(reserva.getNombreTipoHabitacion()) + " (Hab. " + StringUtils.defaultIfBlank(reserva.getNumeroHabitacion(), "Por asignar") + ")",
-                    boldFont, normalFont);
+            addInfoCell(infoTable, esFactura ? "RAZÓN SOCIAL" : "CLIENTE",
+                    StringUtils.defaultIfBlank(comprobante.getReceptorNombre(), "-"), boldFont, normalFont);
+            addInfoCell(infoTable, esFactura ? "RUC" : "DOCUMENTO", documentoReceptor, boldFont, normalFont);
+            if (esFactura) {
+                addInfoCell(infoTable, "DIRECCIÓN FISCAL",
+                        StringUtils.defaultIfBlank(comprobante.getReceptorDireccion(), "-"), boldFont, normalFont);
+            } else {
+                addInfoCell(infoTable, "FECHA DE EMISIÓN", fechaEmision, boldFont, normalFont);
+            }
+            addInfoCell(infoTable, "CÓDIGO DE RESERVA", StringUtils.defaultIfBlank(comprobante.getCodigoReserva(), "-"), boldFont, normalFont);
+            addInfoCell(infoTable, "FORMA DE PAGO",
+                    StringUtils.defaultIfBlank(comprobante.getMetodoPago(), "-").replace('_', ' '), boldFont, normalFont);
+            addInfoCell(infoTable, "N° DE OPERACIÓN", StringUtils.defaultIfBlank(comprobante.getNumeroOperacion(), "-"), boldFont, normalFont);
 
             doc.add(infoTable);
 
-            // Detalle de conceptos
+            // Detalle: el comprobante ampara el importe del pago verificado
+            BigDecimal total = importe(comprobante.getTotal());
             PdfPTable detail = new PdfPTable(4);
             detail.setWidthPercentage(100);
             detail.setWidths(new float[]{50f, 15f, 17f, 18f});
             detail.setSpacingAfter(12);
 
             addTableHeader(detail, new String[]{"Descripción", "Cant.", "P. Unit. (S/)", "Importe (S/)"}, headerTableFont);
-
-            BigDecimal aloj = reserva.getPrecioAlojamiento() != null ? reserva.getPrecioAlojamiento() : BigDecimal.ZERO;
-            BigDecimal extras = reserva.getPrecioServiciosExtra() != null ? reserva.getPrecioServiciosExtra() : BigDecimal.ZERO;
-            BigDecimal consumos = (estancia != null && estancia.getConsumosAdicionales() != null)
-                    ? estancia.getConsumosAdicionales() : BigDecimal.ZERO;
-
-            long noches = Math.max(1, reserva.getCantidadNoches());
-            BigDecimal unitAloj = aloj.divide(BigDecimal.valueOf(noches), 2, RoundingMode.HALF_UP);
-            addDetailRow(detail, "Alojamiento - " + StringUtils.defaultString(reserva.getNombreTipoHabitacion()),
-                    String.valueOf(noches) + " noche(s)", unitAloj, aloj, normalFont, false);
-
-            if (extras.compareTo(BigDecimal.ZERO) > 0) {
-                addDetailRow(detail, "Servicios adicionales de reserva", "1", extras, extras, normalFont, true);
-            }
-            if (consumos.compareTo(BigDecimal.ZERO) > 0) {
-                addDetailRow(detail, "Consumos adicionales de estancia (Minibar / Room Service)", "1", consumos, consumos, normalFont, false);
-            }
+            addDetailRow(detail, StringUtils.defaultIfBlank(comprobante.getDescripcion(), "Servicio de hospedaje"),
+                    "1", total, total, normalFont, false);
 
             doc.add(detail);
-
-            // Totales e IGV exacto (RT03)
-            BigDecimal totalGeneral = aloj.add(extras).add(consumos).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal totalPagado = (pagos == null) ? BigDecimal.ZERO : pagos.stream()
-                    .filter(p -> "VERIFICADO".equalsIgnoreCase(p.getEstadoPago()) && p.getMonto() != null)
-                    .map(PagoDTO::getMonto)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add)
-                    .setScale(2, RoundingMode.HALF_UP);
-            BigDecimal saldo = totalGeneral.subtract(totalPagado);
-            if (saldo.compareTo(BigDecimal.ZERO) < 0) {
-                saldo = BigDecimal.ZERO;
-            }
 
             PdfPTable totals = new PdfPTable(2);
             totals.setWidthPercentage(45);
@@ -169,19 +133,15 @@ public class ComprobantePdfService implements IComprobantePdfService {
             totals.setSpacingAfter(14);
 
             // Los precios incluyen IGV: boleta y factura desglosan el valor de venta y el 18% de IGV
-            BigDecimal valorVenta = totalGeneral.divide(IGV_DIVISOR, 2, RoundingMode.HALF_UP);
-            BigDecimal igv = totalGeneral.subtract(valorVenta).setScale(2, RoundingMode.HALF_UP);
-            addTotalRow(totals, esFactura ? "Valor de Venta:" : "Op. Gravada (Valor de Venta):", "S/ " + valorVenta, normalFont);
-            addTotalRow(totals, "IGV (18%):", "S/ " + igv, normalFont);
-            addTotalRow(totals, "TOTAL GENERAL:", "S/ " + totalGeneral, sectionFont);
-            addTotalRow(totals, "Total Pagado Verificado:", "S/ " + totalPagado, normalFont);
-            addTotalRow(totals, "Saldo Pendiente:", "S/ " + saldo, boldFont);
+            addTotalRow(totals, "Valor de Venta:",
+                    "S/ " + importe(comprobante.getValorVenta()), normalFont);
+            addTotalRow(totals, "IGV (18%):", "S/ " + importe(comprobante.getIgv()), normalFont);
+            addTotalRow(totals, "IMPORTE TOTAL:", "S/ " + total, sectionFont);
 
             doc.add(totals);
 
-            String estadoComp = saldo.compareTo(BigDecimal.ZERO) == 0 ? "PAGADO EN SU TOTALIDAD" : "CON SALDO PENDIENTE";
             Paragraph footerBox = new Paragraph(
-                    "Estado del comprobante: " + estadoComp + "\nDocumento emitido por el Sistema de Gestión Hotelera Wyndham Costa del Sol Chiclayo.",
+                    "Comprobante cancelado. Documento emitido por el Sistema de Gestión Hotelera Wyndham Costa del Sol Chiclayo.",
                     boldFont
             );
             footerBox.setSpacingBefore(6);
@@ -192,6 +152,10 @@ public class ComprobantePdfService implements IComprobantePdfService {
         } catch (Exception e) {
             throw new RuntimeException("Error al generar comprobante PDF: " + e.getMessage(), e);
         }
+    }
+
+    private static BigDecimal importe(BigDecimal valor) {
+        return (valor != null ? valor : BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     }
 
     @Override

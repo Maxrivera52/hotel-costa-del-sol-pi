@@ -1,8 +1,8 @@
 package com.utp.hotelcostadelsol.bean;
-
-import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
-import com.utp.hotelcostadelsol.dao.UsuarioDAO;
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
+import com.utp.hotelcostadelsol.model.dto.ComprobanteDTO;
+import com.utp.hotelcostadelsol.model.dto.DatosComprobante;
 import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
@@ -11,6 +11,7 @@ import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.security.SesionUsuario;
 import com.utp.hotelcostadelsol.service.ComprobantePdfService;
+import com.utp.hotelcostadelsol.service.ComprobanteService;
 import com.utp.hotelcostadelsol.service.HabitacionService;
 import com.utp.hotelcostadelsol.service.IComprobantePdfService;
 import com.utp.hotelcostadelsol.service.RecepcionService;
@@ -29,7 +30,9 @@ import java.io.OutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -42,13 +45,17 @@ public class RecepcionBean implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = LoggerFactory.getLogger(RecepcionBean.class);
 
-    private List<ReservaDTO> reservasParaCheckin;
-    private List<ReservaDTO> reservasEnCheckin;
-    private List<ReservaDTO> reservasPendientesPago;
-    private List<HabitacionDTO> habitacionesDisponibles;
-    private List<EstanciaDTO> listaEstancias;
-    private List<PagoDTO> listaPagos;
-    private List<AuditoriaDTO> listaAuditoria;
+    private List<ReservaDTO> reservasParaCheckin = new ArrayList<>();
+    private List<ReservaDTO> reservasEnCheckin = new ArrayList<>();
+    private List<ReservaDTO> reservasPendientesPago = new ArrayList<>();
+    private List<HabitacionDTO> habitacionesDisponibles = new ArrayList<>();
+    private List<EstanciaDTO> listaEstancias = new ArrayList<>();
+    private List<PagoDTO> listaPagos = new ArrayList<>();
+    private List<AuditoriaDTO> listaAuditoria = new ArrayList<>();
+    /** Resumen de huespedes por reserva, precalculado al cargar para no consultar mientras se dibuja la tabla. */
+    private Map<Integer, String> resumenHuespedes = new HashMap<>();
+    /** Comprobante emitido por cada pago (clave: id del pago). */
+    private Map<Integer, ComprobanteDTO> comprobantesPorPago = new HashMap<>();
 
     // Formulario Check-in + Acompanantes
     private Integer idReservaCheckin;
@@ -70,7 +77,8 @@ public class RecepcionBean implements Serializable {
     private String metodoPago = "TARJETA_CREDITO";
     private String numeroOperacion;
 
-    // Datos opcionales para Factura PDF
+    // Comprobante que se emite al registrar el pago (Boleta por defecto; Factura exige RUC y razon social)
+    private String tipoComprobante = ComprobanteDTO.TIPO_BOLETA;
     private String facturaRuc;
     private String facturaRazonSocial;
     private String facturaDireccion;
@@ -79,11 +87,11 @@ public class RecepcionBean implements Serializable {
     private final ReservaService reservaService = new ReservaService();
     private final HabitacionService habitacionService = new HabitacionService();
     private final IComprobantePdfService pdfService = new ComprobantePdfService();
-    private final IUsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final ComprobanteService comprobanteService = new ComprobanteService();
 
     @PostConstruct
     public void init() {
-        cargarDatos();
+        ErrorSistema.cargar(this::cargarDatos);
     }
 
     public void cargarDatos() {
@@ -96,6 +104,8 @@ public class RecepcionBean implements Serializable {
             this.listaEstancias = new ArrayList<>();
             this.listaPagos = new ArrayList<>();
             this.listaAuditoria = new ArrayList<>();
+            this.resumenHuespedes = new HashMap<>();
+            this.comprobantesPorPago = new HashMap<>();
             return;
         }
         List<ReservaDTO> todas = reservaService.listarTodas();
@@ -104,7 +114,8 @@ public class RecepcionBean implements Serializable {
                 try {
                     r.setMontoPagado(recepcionService.obtenerTotalPagado(r.getIdReserva()));
                     r.setSaldoPendiente(recepcionService.calcularSaldoPendiente(r.getIdReserva()));
-                } catch (Exception ex) {
+                } catch (IllegalArgumentException ex) {
+                    // Solo se tolera que la reserva ya no exista; una falla de base de datos debe avisarse
                     LOGGER.debug("No se pudo calcular saldo para reserva {}: {}", r.getIdReserva(), ex.getMessage());
                 }
             }
@@ -131,6 +142,20 @@ public class RecepcionBean implements Serializable {
         this.listaEstancias = recepcionService.listarEstancias();
         this.listaPagos = recepcionService.listarPagos();
         this.listaAuditoria = recepcionService.listarAuditoriaReciente(15);
+
+        Map<Integer, String> resumen = new HashMap<>();
+        for (EstanciaDTO est : this.listaEstancias) {
+            if (est.getIdReserva() != null && est.getIdReserva() > 0) {
+                resumen.put(est.getIdReserva(), describirHuespedes(est.getIdReserva()));
+            }
+        }
+        this.resumenHuespedes = resumen;
+
+        Map<Integer, ComprobanteDTO> porPago = new HashMap<>();
+        for (ComprobanteDTO comp : comprobanteService.listarVisiblesPara(SesionUsuario.actual())) {
+            porPago.put(comp.getIdPago(), comp);
+        }
+        this.comprobantesPorPago = porPago;
     }
 
     public void agregarAcompanante() {
@@ -183,8 +208,7 @@ public class RecepcionBean implements Serializable {
             cargarDatos();
         } catch (Exception e) {
             LOGGER.warn("Error al procesar check-in: {}", e.getMessage());
-            FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Check-in", e.getMessage()));
+            ErrorSistema.notificar("Error en Check-in", e);
         }
     }
 
@@ -210,8 +234,7 @@ public class RecepcionBean implements Serializable {
             }
         } catch (Exception e) {
             LOGGER.warn("Error al procesar check-out: {}", e.getMessage());
-            FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Check-out", e.getMessage()));
+            ErrorSistema.notificar("Error en Check-out", e);
         }
     }
 
@@ -225,25 +248,40 @@ public class RecepcionBean implements Serializable {
                         new FacesMessage(FacesMessage.SEVERITY_WARN, "Atención", "Seleccione una reserva para verificar su pago."));
                 return;
             }
-            PagoDTO pago = recepcionService.verificarPago(idReservaPago, montoPago, metodoPago, numeroOperacion, null, obtenerIdActor());
+            DatosComprobante datos = new DatosComprobante(tipoComprobante, facturaRuc, facturaRazonSocial, facturaDireccion);
+            PagoDTO pago = recepcionService.verificarPago(idReservaPago, montoPago, metodoPago, numeroOperacion, null,
+                    obtenerIdActor(), datos);
             BigDecimal saldo = recepcionService.calcularSaldoPendiente(idReservaPago);
-            FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_INFO, "Pago Verificado",
-                            "Comprobante registrado por S/ " + pago.getMonto() + " (" + pago.getMetodoPago() + "). Saldo pendiente: S/ " + saldo));
             this.montoPago = null;
             this.numeroOperacion = null;
+            this.tipoComprobante = ComprobanteDTO.TIPO_BOLETA;
+            this.facturaRuc = null;
+            this.facturaRazonSocial = null;
+            this.facturaDireccion = null;
             cargarDatos();
+
+            ComprobanteDTO emitido = comprobantesPorPago.get(pago.getIdPago());
+            String detalleComprobante = emitido != null
+                    ? " Se emitió la " + (emitido.isFactura() ? "factura " : "boleta ") + emitido.getNumeroCompleto() + "."
+                    : "";
+            FacesContext.getCurrentInstance().addMessage(null,
+                    new FacesMessage(FacesMessage.SEVERITY_INFO, "Pago Verificado",
+                            "Pago registrado por S/ " + pago.getMonto() + " (" + pago.getMetodoPago() + ")."
+                                    + detalleComprobante + " Saldo pendiente: S/ " + saldo));
         } catch (Exception e) {
             LOGGER.warn("Error al verificar pago: {}", e.getMessage());
-            FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error en Pago", e.getMessage()));
+            ErrorSistema.notificar("Error en Pago", e);
         }
     }
 
     public String obtenerResumenHuespedes(Integer idReserva) {
-        if (!tieneRolPersonalOperativo() || idReserva == null || idReserva <= 0) {
+        if (idReserva == null) {
             return "-";
         }
+        return resumenHuespedes.getOrDefault(idReserva, "-");
+    }
+
+    private String describirHuespedes(int idReserva) {
         List<HuespedEstanciaDTO> huespedes = recepcionService.listarHuespedesPorReserva(idReserva);
         if (huespedes == null || huespedes.isEmpty()) {
             return "Solo titular";
@@ -253,37 +291,28 @@ public class RecepcionBean implements Serializable {
                 .collect(Collectors.joining(", "));
     }
 
-    public void descargarComprobantePdf(PagoDTO pag, boolean esFactura) {
-        if (denegarSiNoEsPersonalOperativo() || pag == null || pag.getIdReserva() == null) {
+    /** Descarga el PDF de un comprobante ya emitido; se vuelve a leer de la base de datos por su identificador. */
+    public void descargarComprobantePdf(ComprobanteDTO comp) {
+        if (denegarSiNoEsPersonalOperativo() || comp == null || comp.getIdComprobante() == null) {
             return;
         }
         try {
-            ReservaDTO res = reservaService.listarTodas().stream()
-                    .filter(r -> r.getIdReserva() != null && r.getIdReserva().equals(pag.getIdReserva()))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada."));
-            UsuarioDTO cliente = res.getIdCliente() != null ? usuarioDAO.findById(res.getIdCliente()).orElse(null) : null;
-            List<PagoDTO> pagos = recepcionService.listarPagosPorReserva(res.getIdReserva());
-            EstanciaDTO est = recepcionService.buscarEstanciaPorReserva(res.getIdReserva()).orElse(null);
-
-            byte[] pdf = pdfService.generarComprobantePdf(
-                    res, cliente, pagos, est, esFactura, facturaRuc, facturaRazonSocial, facturaDireccion
-            );
-            String prefix = esFactura ? "Factura_" : "Boleta_";
+            ComprobanteDTO almacenado = comprobanteService.obtenerParaDescarga(comp.getIdComprobante(), SesionUsuario.actual());
+            byte[] pdf = pdfService.generarComprobantePdf(almacenado);
+            String nombreArchivo = (almacenado.isFactura() ? "Factura_" : "Boleta_") + almacenado.getNumeroCompleto() + ".pdf";
             FacesContext fc = FacesContext.getCurrentInstance();
             ExternalContext ec = fc.getExternalContext();
             ec.responseReset();
             ec.setResponseContentType("application/pdf");
             ec.setResponseContentLength(pdf.length);
-            ec.setResponseHeader("Content-Disposition", "attachment; filename=\"" + prefix + res.getCodigoReserva() + ".pdf\"");
+            ec.setResponseHeader("Content-Disposition", "attachment; filename=\"" + nombreArchivo + "\"");
             try (OutputStream out = ec.getResponseOutputStream()) {
                 out.write(pdf);
                 out.flush();
             }
             fc.responseComplete();
         } catch (Exception e) {
-            FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error Comprobante PDF", e.getMessage()));
+            ErrorSistema.notificar("Error Comprobante PDF", e);
         }
     }
 
@@ -346,6 +375,9 @@ public class RecepcionBean implements Serializable {
     public void setMetodoPago(String metodoPago) { this.metodoPago = metodoPago; }
     public String getNumeroOperacion() { return numeroOperacion; }
     public void setNumeroOperacion(String numeroOperacion) { this.numeroOperacion = numeroOperacion; }
+    public Map<Integer, ComprobanteDTO> getComprobantesPorPago() { return comprobantesPorPago; }
+    public String getTipoComprobante() { return tipoComprobante; }
+    public void setTipoComprobante(String tipoComprobante) { this.tipoComprobante = tipoComprobante; }
     public String getFacturaRuc() { return facturaRuc; }
     public void setFacturaRuc(String facturaRuc) { this.facturaRuc = facturaRuc; }
     public String getFacturaRazonSocial() { return facturaRazonSocial; }

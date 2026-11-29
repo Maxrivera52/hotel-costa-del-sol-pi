@@ -1,7 +1,8 @@
 package com.utp.hotelcostadelsol.service;
 
-import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
-import com.utp.hotelcostadelsol.model.dto.PagoDTO;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import com.utp.hotelcostadelsol.model.dto.ComprobanteDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import org.junit.jupiter.api.DisplayName;
@@ -11,19 +12,65 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pruebas unitarias TDD para ComprobantePdfService (Boleta, Factura con IGV 18% y Voucher PDF).
+ * Pruebas unitarias TDD para ComprobantePdfService: el PDF de Boleta/Factura se dibuja unicamente
+ * con los datos almacenados del comprobante, y el Voucher con los de la reserva.
  */
 class ComprobantePdfServiceTest {
 
     private final IComprobantePdfService pdfService = new ComprobantePdfService();
 
+    private ComprobanteDTO boletaAlmacenada() {
+        ComprobanteDTO c = new ComprobanteDTO();
+        c.setIdComprobante(15);
+        c.setIdPago(21);
+        c.setIdReserva(7);
+        c.setCodigoReserva("WYN-2026-IGV007");
+        c.setIdCliente(3);
+        c.setTipo(ComprobanteDTO.TIPO_BOLETA);
+        c.setSerie(ComprobanteDTO.SERIE_BOLETA);
+        c.setNumero(7);
+        c.setReceptorNombre("Joel Cori Alarcon");
+        c.setReceptorDocumentoTipo("DNI");
+        c.setReceptorDocumentoNumero("70334455");
+        c.setDescripcion("Servicio de hospedaje - Reserva WYN-2026-IGV007 - Habitacion Simple Confort (2026-11-15 al 2026-11-16)");
+        c.setValorVenta(new BigDecimal("100.00"));
+        c.setIgv(new BigDecimal("18.00"));
+        c.setTotal(new BigDecimal("118.00"));
+        c.setMetodoPago("TARJETA_CREDITO");
+        c.setNumeroOperacion("OP-100");
+        c.setIdUsuarioEmisor(2);
+        c.setFechaEmision(LocalDateTime.of(2026, 11, 14, 9, 30));
+        return c;
+    }
+
+    private ComprobanteDTO facturaAlmacenada() {
+        ComprobanteDTO c = boletaAlmacenada();
+        c.setTipo(ComprobanteDTO.TIPO_FACTURA);
+        c.setSerie(ComprobanteDTO.SERIE_FACTURA);
+        c.setNumero(2);
+        c.setReceptorNombre("Inversiones Norte S.A.C.");
+        c.setReceptorDocumentoTipo("RUC");
+        c.setReceptorDocumentoNumero("20601234567");
+        c.setReceptorDireccion("Av. Balta 120, Chiclayo");
+        return c;
+    }
+
+    private static String textoDe(byte[] pdf) throws Exception {
+        return new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1);
+    }
+
+    private static boolean esPdf(byte[] bytes) {
+        return new String(bytes, 0, 5, StandardCharsets.US_ASCII).startsWith("%PDF-");
+    }
+
     @Test
-    @DisplayName("Debe generar PDF valido para Boleta, Factura con RUC y Voucher de Reserva")
+    @DisplayName("Debe generar PDF valido para Boleta, Factura y Voucher de Reserva")
     void shouldGenerateValidPdfDocuments() {
         ReservaDTO reserva = new ReservaDTO(3, "WYN-2026-PDF003", 3, "Joel Cori Alarcón",
                 2, "Habitacion Matrimonial Deluxe", 3, "201",
@@ -35,58 +82,49 @@ class ComprobantePdfServiceTest {
         cliente.setDocumentoTipo("DNI");
         cliente.setDocumentoNumero("70334455");
 
-        List<PagoDTO> pagos = List.of(new PagoDTO(1, 3, "WYN-2026-PDF003", new BigDecimal("400.00"),
-                "TARJETA_CREDITO", "OP-100", "V.pdf", "VERIFICADO", 2, LocalDateTime.now()));
-        EstanciaDTO estancia = new EstanciaDTO(1, 3, "WYN-2026-PDF003", "Joel Cori", "201",
-                LocalDateTime.now(), null, "KEY-201", new BigDecimal("50.00"), "");
-
-        byte[] boleta = pdfService.generarComprobantePdf(reserva, cliente, pagos, estancia, false, null, null, null);
-        assertTrue(new String(boleta, 0, 5, StandardCharsets.US_ASCII).startsWith("%PDF-"));
-
-        byte[] factura = pdfService.generarComprobantePdf(
-                reserva, cliente, pagos, estancia, true, "20123456789", "Empresa Ejemplo S.A.C.", "Lima, Perú"
-        );
-        assertTrue(new String(factura, 0, 5, StandardCharsets.US_ASCII).startsWith("%PDF-"));
-
-        byte[] voucher = pdfService.generarVoucherReservaPdf(reserva, cliente);
-        assertTrue(new String(voucher, 0, 5, StandardCharsets.US_ASCII).startsWith("%PDF-"));
+        assertTrue(esPdf(pdfService.generarComprobantePdf(boletaAlmacenada())));
+        assertTrue(esPdf(pdfService.generarComprobantePdf(facturaAlmacenada())));
+        assertTrue(esPdf(pdfService.generarVoucherReservaPdf(reserva, cliente)));
     }
 
     @Test
-    @DisplayName("Debe exigir RUC de 11 digitos y razon social al emitir Factura")
-    void shouldRequireValidRucAndRazonSocialForInvoice() {
-        ReservaDTO reserva = new ReservaDTO();
-        reserva.setIdReserva(1);
-        reserva.setCodigoReserva("WYN-1");
-        reserva.setFechaCheckin(LocalDate.now());
-        reserva.setFechaCheckout(LocalDate.now().plusDays(1));
-        reserva.setPrecioAlojamiento(new BigDecimal("180.00"));
-        reserva.setMontoTotal(new BigDecimal("180.00"));
+    @DisplayName("La Boleta muestra su numero, el cliente y el desglose de IGV tal como fueron almacenados")
+    void shouldRenderStoredBoletaData() throws Exception {
+        String texto = textoDe(pdfService.generarComprobantePdf(boletaAlmacenada()));
 
-        assertThrows(IllegalArgumentException.class, () -> pdfService.generarComprobantePdf(
-                reserva, null, List.of(), null, true, "123", "Empresa S.A.C.", "Lima"
-        ));
-    }
-
-    @Test
-    @DisplayName("La Boleta desglosa el valor de venta y el IGV del 18% incluido en el total")
-    void shouldShowIgvBreakdownOnBoleta() throws Exception {
-        ReservaDTO reserva = new ReservaDTO();
-        reserva.setIdReserva(7);
-        reserva.setCodigoReserva("WYN-2026-IGV007");
-        reserva.setNombreCliente("Joel Cori");
-        reserva.setNombreTipoHabitacion("Simple");
-        reserva.setFechaCheckin(LocalDate.of(2026, 11, 15));
-        reserva.setFechaCheckout(LocalDate.of(2026, 11, 16));
-        reserva.setPrecioAlojamiento(new BigDecimal("118.00"));
-        reserva.setMontoTotal(new BigDecimal("118.00"));
-
-        byte[] boleta = pdfService.generarComprobantePdf(reserva, null, List.of(), null, false, null, null, null);
-
-        String texto = new com.lowagie.text.pdf.parser.PdfTextExtractor(
-                new com.lowagie.text.pdf.PdfReader(boleta)).getTextFromPage(1);
+        assertTrue(texto.contains("BOLETA DE VENTA"), texto);
+        assertTrue(texto.contains("B001-000007"), texto);
+        assertTrue(texto.contains("Joel Cori Alarcon"), texto);
+        assertTrue(texto.contains("DNI: 70334455"), texto);
+        assertTrue(texto.contains("WYN-2026-IGV007"), texto);
         assertTrue(texto.contains("IGV (18%)"), texto);
         assertTrue(texto.contains("100.00"), texto);
         assertTrue(texto.contains("18.00"), texto);
+        assertTrue(texto.contains("118.00"), texto);
+        assertTrue(texto.contains("14/11/2026"), texto);
+        assertFalse(texto.contains("FACTURA"), texto);
+    }
+
+    @Test
+    @DisplayName("La Factura muestra su numero y el RUC, razon social y direccion fiscal almacenados")
+    void shouldRenderStoredFacturaData() throws Exception {
+        String texto = textoDe(pdfService.generarComprobantePdf(facturaAlmacenada()));
+
+        assertTrue(texto.contains("FACTURA"), texto);
+        assertTrue(texto.contains("F001-000002"), texto);
+        assertTrue(texto.contains("Inversiones Norte S.A.C."), texto);
+        assertTrue(texto.contains("20601234567"), texto);
+        assertFalse(texto.contains("RUC: 20601234567"), "El RUC del cliente no debe repetir su etiqueta: " + texto);
+        assertTrue(texto.contains("Av. Balta 120, Chiclayo"), texto);
+        assertFalse(texto.contains("BOLETA DE VENTA"), texto);
+    }
+
+    @Test
+    @DisplayName("No se dibuja un comprobante que aun no fue numerado y almacenado")
+    void shouldRefuseToRenderUnstoredComprobante() {
+        ComprobanteDTO sinNumero = boletaAlmacenada();
+        sinNumero.setNumero(null);
+
+        assertThrows(IllegalArgumentException.class, () -> pdfService.generarComprobantePdf(sinNumero));
     }
 }

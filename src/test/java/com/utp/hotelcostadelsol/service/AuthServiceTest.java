@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.service;
-
+import com.utp.hotelcostadelsol.dao.DataAccessException;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
 import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
@@ -14,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.sql.SQLException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -204,5 +205,16 @@ class AuthServiceTest {
 
         assertThrows(IllegalStateException.class, () -> authService.autenticar("admin@hotel.com", "wrong"));
         assertThrows(IllegalStateException.class, () -> authService.autenticar("admin", "wrong"));
+    }
+
+    @Test
+    @DisplayName("Cerrar sesion no falla aunque la bitacora no pueda registrarse por una caida de la base de datos")
+    void shouldAllowLogoutEvenWhenAuditCannotBeStored() {
+        UsuarioDTO user = new UsuarioDTO(3, 3, "ROLE_CLIENTE", "Cliente Huesped",
+                "cliente", "Joel Cori", "joel@correo.pe", "ACTIVO");
+        doThrow(new DataAccessException("Error al persistir evento de auditoria", new SQLException("down")))
+                .when(auditoriaDAO).registrarEvento(any());
+
+        assertDoesNotThrow(() -> authService.registrarLogout(user));
     }
 }

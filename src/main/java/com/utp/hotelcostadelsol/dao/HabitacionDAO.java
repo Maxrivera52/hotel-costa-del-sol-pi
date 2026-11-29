@@ -8,7 +8,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -25,26 +24,9 @@ import java.util.Optional;
 public class HabitacionDAO implements IHabitacionDAO {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(HabitacionDAO.class);
-    private static final List<HabitacionDTO> MOCK_HABITACIONES = new ArrayList<>();
-
-    static {
-        MOCK_HABITACIONES.add(new HabitacionDTO(1, 1, "101", 1, "Habitacion Simple Confort", "DISPONIBLE", new BigDecimal("120.00"), "Vista al jardin interior"));
-        MOCK_HABITACIONES.add(new HabitacionDTO(2, 1, "102", 1, "Habitacion Simple Confort", "OCUPADA", new BigDecimal("120.00"), "Check-out programado para hoy"));
-        MOCK_HABITACIONES.add(new HabitacionDTO(3, 2, "201", 2, "Habitacion Matrimonial Deluxe", "DISPONIBLE", new BigDecimal("180.00"), "Cama King y balcon este"));
-        MOCK_HABITACIONES.add(new HabitacionDTO(4, 2, "202", 2, "Habitacion Matrimonial Deluxe", "MANTENIMIENTO", new BigDecimal("180.00"), "Mantenimiento aire acondicionado"));
-        MOCK_HABITACIONES.add(new HabitacionDTO(5, 3, "203", 2, "Habitacion Doble Twin", "DISPONIBLE", new BigDecimal("220.00"), "Dos camas Twin"));
-        MOCK_HABITACIONES.add(new HabitacionDTO(6, 3, "301", 3, "Habitacion Doble Twin", "DISPONIBLE", new BigDecimal("220.00"), "Piso silencioso familiar"));
-        MOCK_HABITACIONES.add(new HabitacionDTO(7, 4, "401", 4, "Suite Junior Costa del Sol", "OCUPADA", new BigDecimal("320.00"), "Reserva corporativa"));
-        MOCK_HABITACIONES.add(new HabitacionDTO(8, 4, "402", 4, "Suite Junior Costa del Sol", "DISPONIBLE", new BigDecimal("320.00"), "Equipada con hidromasaje"));
-        MOCK_HABITACIONES.add(new HabitacionDTO(9, 5, "501", 5, "Suite Presidencial Real", "DISPONIBLE", new BigDecimal("550.00"), "Terraza exclusiva VIP"));
-    }
 
     @Override
     public List<HabitacionDTO> findAll() {
-        if (!DatabaseConfig.isDbAvailable()) {
-            return new ArrayList<>(MOCK_HABITACIONES);
-        }
-
         List<HabitacionDTO> list = new ArrayList<>();
         String sql = "SELECT h.id_habitacion, h.id_tipo, h.numero, h.piso, t.nombre AS tipo_nombre, " +
                      "h.estado, h.precio_por_noche, h.observaciones, h.activo " +
@@ -71,8 +53,7 @@ public class HabitacionDAO implements IHabitacionDAO {
                 list.add(dto);
             }
         } catch (SQLException e) {
-            LOGGER.error("Error al listar habitaciones desde PostgreSQL: {}", e.getMessage());
-            return new ArrayList<>(MOCK_HABITACIONES);
+            throw new DataAccessException("Error al listar habitaciones desde PostgreSQL", e);
         }
         return list;
     }
@@ -106,12 +87,6 @@ public class HabitacionDAO implements IHabitacionDAO {
             return false;
         }
         String clean = StringUtils.trimToEmpty(numero);
-        if (!DatabaseConfig.isDbAvailable()) {
-            return MOCK_HABITACIONES.stream().anyMatch(h ->
-                    (excludeIdHabitacion == null || h.getIdHabitacion() != excludeIdHabitacion)
-                    && StringUtils.equalsIgnoreCase(h.getNumero(), clean));
-        }
-
         String sql = "SELECT 1 FROM habitaciones WHERE LOWER(TRIM(numero)) = LOWER(?)"
                 + (excludeIdHabitacion != null ? " AND id_habitacion <> ?" : "") + " LIMIT 1";
         try (Connection conn = DatabaseConfig.getConnection();
@@ -124,8 +99,7 @@ public class HabitacionDAO implements IHabitacionDAO {
                 return rs.next();
             }
         } catch (SQLException e) {
-            LOGGER.error("Error SQL verificando numero de habitacion {}: {}", clean, e.getMessage());
-            return false;
+            throw new DataAccessException("Error SQL verificando numero de habitacion", e);
         }
     }
 
@@ -133,14 +107,6 @@ public class HabitacionDAO implements IHabitacionDAO {
     public boolean save(HabitacionDTO h) {
         Preconditions.checkNotNull(h, "HabitacionDTO no puede ser nulo");
         Preconditions.checkArgument(StringUtils.isNotBlank(h.getNumero()), "El numero de habitacion es obligatorio");
-
-        if (!DatabaseConfig.isDbAvailable()) {
-            h.setIdHabitacion(MOCK_HABITACIONES.size() + 1);
-            h.setActivo(true);
-            MOCK_HABITACIONES.add(h);
-            LOGGER.info("Habitacion {} registrada en almacenamiento resiliente.", h.getNumero());
-            return true;
-        }
 
         String sql = "INSERT INTO habitaciones (id_tipo, numero, piso, estado, precio_por_noche, observaciones, activo) " +
                      "VALUES (?, ?, ?, ?, ?, ?, ?)";
@@ -162,8 +128,7 @@ public class HabitacionDAO implements IHabitacionDAO {
             }
             return ok;
         } catch (SQLException e) {
-            LOGGER.error("Error al guardar habitacion {}: {}", h.getNumero(), e.getMessage());
-            return false;
+            throw new DataAccessException("Error al guardar habitacion", e);
         }
     }
 
@@ -171,21 +136,6 @@ public class HabitacionDAO implements IHabitacionDAO {
     public boolean update(HabitacionDTO h) {
         Preconditions.checkNotNull(h, "HabitacionDTO no puede ser nulo");
         Preconditions.checkArgument(h.getIdHabitacion() > 0, "ID de habitacion invalido");
-
-        if (!DatabaseConfig.isDbAvailable()) {
-            for (HabitacionDTO item : MOCK_HABITACIONES) {
-                if (item.getIdHabitacion() == h.getIdHabitacion()) {
-                    item.setIdTipo(h.getIdTipo());
-                    item.setTipoNombre(h.getTipoNombre());
-                    item.setNumero(StringUtils.trimToEmpty(h.getNumero()));
-                    item.setPiso(h.getPiso());
-                    item.setPrecioPorNoche(h.getPrecioPorNoche());
-                    item.setObservaciones(StringUtils.trimToEmpty(h.getObservaciones()));
-                    return true;
-                }
-            }
-            return false;
-        }
 
         String sql = "UPDATE habitaciones SET id_tipo = ?, numero = ?, piso = ?, precio_por_noche = ?, observaciones = ? " +
                      "WHERE id_habitacion = ?";
@@ -199,8 +149,7 @@ public class HabitacionDAO implements IHabitacionDAO {
             ps.setInt(6, h.getIdHabitacion());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
-            LOGGER.error("Error SQL al actualizar habitacion ID={}: {}", h.getIdHabitacion(), e.getMessage());
-            return false;
+            throw new DataAccessException("Error SQL al actualizar habitacion", e);
         }
     }
 
@@ -208,17 +157,6 @@ public class HabitacionDAO implements IHabitacionDAO {
     public boolean updateEstado(int idHabitacion, String nuevoEstado) {
         Preconditions.checkArgument(idHabitacion > 0, "ID de habitacion invalido");
         Preconditions.checkArgument(StringUtils.isNotBlank(nuevoEstado), "El nuevo estado no puede ser vacio");
-
-        if (!DatabaseConfig.isDbAvailable()) {
-            for (HabitacionDTO h : MOCK_HABITACIONES) {
-                if (h.getIdHabitacion() == idHabitacion) {
-                    h.setEstado(nuevoEstado.trim().toUpperCase());
-                    LOGGER.info("Habitacion ID={} actualizada a estado {} en memoria.", idHabitacion, nuevoEstado);
-                    return true;
-                }
-            }
-            return false;
-        }
 
         String sql = "UPDATE habitaciones SET estado = ? WHERE id_habitacion = ?";
         try (Connection conn = DatabaseConfig.getConnection();
@@ -228,24 +166,13 @@ public class HabitacionDAO implements IHabitacionDAO {
             ps.setInt(2, idHabitacion);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
-            LOGGER.error("Error al actualizar estado de habitacion ID={}: {}", idHabitacion, e.getMessage());
-            return false;
+            throw new DataAccessException("Error al actualizar estado de habitacion", e);
         }
     }
 
     @Override
     public boolean updateActivo(int idHabitacion, boolean activo) {
         Preconditions.checkArgument(idHabitacion > 0, "ID de habitacion invalido");
-
-        if (!DatabaseConfig.isDbAvailable()) {
-            for (HabitacionDTO h : MOCK_HABITACIONES) {
-                if (h.getIdHabitacion() == idHabitacion) {
-                    h.setActivo(activo);
-                    return true;
-                }
-            }
-            return false;
-        }
 
         String sql = "UPDATE habitaciones SET activo = ? WHERE id_habitacion = ?";
         try (Connection conn = DatabaseConfig.getConnection();
@@ -254,8 +181,7 @@ public class HabitacionDAO implements IHabitacionDAO {
             ps.setInt(2, idHabitacion);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
-            LOGGER.error("Error SQL al actualizar activo de habitacion ID={}: {}", idHabitacion, e.getMessage());
-            return false;
+            throw new DataAccessException("Error SQL al actualizar activo de habitacion", e);
         }
     }
 

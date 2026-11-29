@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import com.utp.hotelcostadelsol.service.AuthService;
 import jakarta.faces.application.FacesMessage;
@@ -55,7 +55,7 @@ public class RegistroBean implements Serializable {
         } catch (Exception e) {
             this.registroExitoso = false;
             if (fc != null) {
-                fc.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error de Registro", e.getMessage()));
+                ErrorSistema.notificar("Error de Registro", e);
             }
         }
     }

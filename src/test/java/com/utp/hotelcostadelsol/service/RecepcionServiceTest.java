@@ -1,25 +1,25 @@
 package com.utp.hotelcostadelsol.service;
-
 import com.utp.hotelcostadelsol.config.TransactionRunner;
 import com.utp.hotelcostadelsol.dao.IAuditoriaDAO;
 import com.utp.hotelcostadelsol.dao.IBloqueoHabitacionDAO;
-import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
-import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
-import org.mockito.ArgumentCaptor;
 import com.utp.hotelcostadelsol.dao.IEstanciaDAO;
 import com.utp.hotelcostadelsol.dao.IHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.IHuespedEstanciaDAO;
 import com.utp.hotelcostadelsol.dao.IPagoDAO;
 import com.utp.hotelcostadelsol.dao.IReservaDAO;
+import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
+import com.utp.hotelcostadelsol.model.dto.DatosComprobante;
 import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HuespedEstanciaDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
+import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -63,13 +63,17 @@ class RecepcionServiceTest {
     @Mock
     private IUsuarioDAO usuarioDAO;
 
+    @Mock
+    private ComprobanteService comprobanteService;
+
     private RecepcionService recepcionService;
 
     @BeforeEach
     void setUp() {
         recepcionService = new RecepcionService(
                 reservaDAO, habitacionDAO, estanciaDAO, pagoDAO, auditoriaDAO,
-                huespedEstanciaDAO, bloqueoHabitacionDAO, usuarioDAO, TransactionRunner::directExecute
+                huespedEstanciaDAO, bloqueoHabitacionDAO, usuarioDAO, comprobanteService,
+                TransactionRunner::directExecute
         );
     }
 
@@ -346,5 +350,52 @@ class RecepcionServiceTest {
         assertEquals("70334455", captor.getValue().getDocumentoNumero());
         assertEquals("CE", captor.getValue().getDocumentoTipo());
         assertTrue(captor.getValue().isEsTitular());
+    }
+
+    private ReservaDTO reservaPendienteDePago() {
+        ReservaDTO reserva = new ReservaDTO(4, "WYN-2026-X501JK", 3, "Joel Cori", 5, "Suite",
+                null, "Sin asignar", LocalDate.now(), LocalDate.now().plusDays(2),
+                2, new BigDecimal("1100.00"), BigDecimal.ZERO, new BigDecimal("1100.00"),
+                "PENDIENTE", "WEB", "");
+        when(reservaDAO.findById(4)).thenReturn(Optional.of(reserva));
+        when(pagoDAO.save(any(PagoDTO.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(pagoDAO.sumarPagosVerificados(4)).thenReturn(BigDecimal.ZERO, new BigDecimal("1100.00"));
+        when(estanciaDAO.findByReserva(4)).thenReturn(Optional.empty());
+        return reserva;
+    }
+
+    @Test
+    @DisplayName("Cada pago verificado emite y almacena su comprobante con los datos indicados en caja")
+    void shouldIssueComprobanteForVerifiedPayment() {
+        ReservaDTO reserva = reservaPendienteDePago();
+        DatosComprobante datos = DatosComprobante.factura("20123456789", "Inversiones Norte S.A.C.", "Av. Balta 120");
+
+        PagoDTO pago = recepcionService.verificarPago(4, new BigDecimal("1100.00"), "TARJETA_CREDITO", null, null, 2, datos);
+
+        verify(comprobanteService).emitir(reserva, pago, datos, 2);
+    }
+
+    @Test
+    @DisplayName("Un pago registrado sin indicar el tipo de comprobante emite una boleta")
+    void shouldIssueBoletaWhenNoComprobanteTypeIsGiven() {
+        ReservaDTO reserva = reservaPendienteDePago();
+
+        PagoDTO pago = recepcionService.verificarPago(4, new BigDecimal("1100.00"), "TARJETA_CREDITO", null, null, 2);
+
+        verify(comprobanteService).emitir(reserva, pago, DatosComprobante.boleta(), 2);
+    }
+
+    @Test
+    @DisplayName("Si los datos de la factura son invalidos el pago no se registra")
+    void shouldNotStorePaymentWhenInvoiceDataIsInvalid() {
+        DatosComprobante datos = DatosComprobante.factura("123", "Inversiones Norte S.A.C.", null);
+        doThrow(new IllegalArgumentException("Para emitir Factura debe ingresar un RUC válido de 11 dígitos."))
+                .when(comprobanteService).validarDatos(datos);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> recepcionService.verificarPago(4, new BigDecimal("1100.00"), "TARJETA_CREDITO", null, null, 2, datos));
+
+        verify(pagoDAO, never()).save(any());
+        verify(comprobanteService, never()).emitir(any(), any(), any(), anyInt());
     }
 }

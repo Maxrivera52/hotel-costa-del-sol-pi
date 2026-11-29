@@ -167,4 +167,15 @@ class SecurityFilterTest {
         verify(chain).doFilter(req, resp);
         verify(session, never()).invalidate();
     }
+
+    @Test
+    @DisplayName("La pagina de error del sistema es publica: un visitante sin sesion puede verla")
+    void shouldAllowAnonymousVisitorOnSystemErrorPage() throws Exception {
+        HttpServletRequest req = request("/error.xhtml", "/error.xhtml", null, null);
+
+        filter.doFilter(req, resp, chain);
+
+        verify(chain).doFilter(req, resp);
+        verify(resp, never()).sendRedirect(anyString());
+    }
 }

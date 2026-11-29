@@ -1,5 +1,5 @@
 package com.utp.hotelcostadelsol.bean;
-
+import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.model.dto.PlatoRestauranteDTO;
 import com.utp.hotelcostadelsol.service.CatalogoComercialService;
 import jakarta.annotation.PostConstruct;
@@ -8,6 +8,7 @@ import jakarta.inject.Named;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,13 +21,13 @@ public class RestauranteBean implements Serializable {
 
     private final CatalogoComercialService catalogoService = new CatalogoComercialService();
 
-    private List<PlatoRestauranteDTO> listaPlatos;
+    private List<PlatoRestauranteDTO> listaPlatos = new ArrayList<>();
     private String categoriaActiva = "todos";
     private PlatoRestauranteDTO platoSeleccionado;
 
     @PostConstruct
     public void init() {
-        filtrarCategoria("todos");
+        ErrorSistema.cargar(() -> filtrarCategoria("todos"));
     }
 
     public void filtrarCategoria(String categoria) {
