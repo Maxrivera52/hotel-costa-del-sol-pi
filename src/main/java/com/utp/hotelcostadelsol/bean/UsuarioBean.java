@@ -177,8 +177,10 @@ public class UsuarioBean implements Serializable {
         if (!tieneRolAdmin() || u == null) {
             return;
         }
+        // Primero se consulta: si la lectura falla, no queda un usuario con el historial de otro
+        List<ReservaDTO> historial = usuarioService.consultarHistorialReservasCliente(u.getIdUsuario());
         this.usuarioHistorial = u;
-        this.historialReservas = usuarioService.consultarHistorialReservasCliente(u.getIdUsuario());
+        this.historialReservas = historial;
     }
 
     public void cerrarHistorial() {

@@ -22,6 +22,12 @@
         <param-name>com.sun.faces.numberOfLogicalViews</param-name>
         <param-value>30</param-value>
     </context-param>
+    <!-- Los CSS/JS de /resources se revalidan en cada carga (respuesta 304 si no cambiaron). Con el valor
+         por defecto el navegador los guarda 7 dias y no ve los cambios de un despliegue sin Ctrl+F5. -->
+    <context-param>
+        <param-name>com.sun.faces.defaultResourceMaxAge</param-name>
+        <param-value>0</param-value>
+    </context-param>
 
     <servlet>
         <servlet-name>Faces Servlet</servlet-name>

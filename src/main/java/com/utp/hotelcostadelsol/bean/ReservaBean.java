@@ -413,10 +413,14 @@ public class ReservaBean implements Serializable {
         if (!puedeOperarSobre(res, "Solo puede consultar sus propias reservas.")) {
             return;
         }
+        // Primero se consulta todo: si una lectura falla, no queda una reserva con datos de otra
+        List<PagoDTO> pagos = recepcionService.listarPagosPorReserva(res.getIdReserva());
+        List<HuespedEstanciaDTO> huespedes = recepcionService.listarHuespedesPorReserva(res.getIdReserva());
+        List<ReservaServicioDetalleDTO> servicios = reservaService.listarServiciosDeReserva(res.getIdReserva());
         this.reservaDetalle = res;
-        this.pagosDetalle = recepcionService.listarPagosPorReserva(res.getIdReserva());
-        this.huespedesDetalle = recepcionService.listarHuespedesPorReserva(res.getIdReserva());
-        this.serviciosDetalle = reservaService.listarServiciosDeReserva(res.getIdReserva());
+        this.pagosDetalle = pagos;
+        this.huespedesDetalle = huespedes;
+        this.serviciosDetalle = servicios;
     }
 
     public void cerrarDetalle() {

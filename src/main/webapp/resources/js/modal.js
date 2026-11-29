@@ -5,7 +5,8 @@
  *   pt:data-modal-abrir="idModal"   abre el modal cuando la acción ajax termina sin errores
  *   pt:data-modal-cerrar="idModal"  cierra el modal cuando la acción ajax termina sin errores
  * "Sin errores" significa que el bloque de mensajes (mensajes.xhtml) no trae ninguno de
- * severidad error; por eso las acciones deben incluir ":mensajes" en su render.
+ * severidad error; por eso las acciones deben incluir ":mensajes" en su render. Tampoco se
+ * abre ni se cierra nada cuando la respuesta trae el aviso "Algo salió mal".
  */
 (function () {
     'use strict';
@@ -42,6 +43,15 @@
 
     function hayErrores() {
         return document.querySelector('.app-mensajes [data-error="true"]') !== null;
+    }
+
+    /**
+     * La respuesta redibujó el aviso "Algo salió mal" (ver ErrorSistema): la acción no se completó,
+     * así que el modal queda como estaba y el usuario no pierde lo que escribió.
+     */
+    function fallaDeSistema(datos) {
+        var respuesta = datos.responseXML;
+        return !!(respuesta && respuesta.querySelector && respuesta.querySelector('update[id="avisoErrorSistema"]'));
     }
 
     /** Los avisos de éxito o advertencia se retiran solos; los errores esperan a que el usuario los cierre. */
@@ -81,7 +91,7 @@
                 return;
             }
             var origen = datos.source;
-            if (origen && origen.getAttribute && !hayErrores()) {
+            if (origen && origen.getAttribute && !hayErrores() && !fallaDeSistema(datos)) {
                 var idAbrir = origen.getAttribute('data-modal-abrir');
                 var idCerrar = origen.getAttribute('data-modal-cerrar');
                 if (idCerrar) {
