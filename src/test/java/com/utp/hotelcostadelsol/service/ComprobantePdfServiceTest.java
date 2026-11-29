@@ -10,8 +10,10 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -85,6 +87,27 @@ class ComprobantePdfServiceTest {
         assertTrue(esPdf(pdfService.generarComprobantePdf(boletaAlmacenada())));
         assertTrue(esPdf(pdfService.generarComprobantePdf(facturaAlmacenada())));
         assertTrue(esPdf(pdfService.generarVoucherReservaPdf(reserva, cliente)));
+    }
+
+    @Test
+    @DisplayName("El Voucher muestra las fechas de estadia como dia/mes/año, igual que la boleta, y su fecha de emision")
+    void shouldRenderVoucherDatesLikeBoletaAndItsIssueDate() throws Exception {
+        ReservaDTO reserva = new ReservaDTO(3, "WYN-2026-PDF003", 3, "Joel Cori Alarcon",
+                2, "Habitacion Matrimonial Deluxe", 3, "201",
+                LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 5),
+                2, new BigDecimal("360.00"), new BigDecimal("40.00"), new BigDecimal("400.00"),
+                "CONFIRMADA", "WEB", "");
+        Clock reloj = Clock.fixed(LocalDateTime.of(2026, 11, 29, 9, 5).atZone(ZoneId.systemDefault()).toInstant(),
+                ZoneId.systemDefault());
+
+        String texto = textoDe(new ComprobantePdfService(reloj).generarVoucherReservaPdf(reserva, null));
+
+        assertTrue(texto.contains("03/12/2026"), texto);
+        assertTrue(texto.contains("05/12/2026"), texto);
+        assertFalse(texto.contains("2026-12-03"), texto);
+        assertFalse(texto.contains("2026-12-05"), texto);
+        assertTrue(texto.contains("Emisión: 29/11/2026 09:05"), texto);
+        assertTrue(texto.contains("WYN-2026-PDF003"), texto);
     }
 
     @Test

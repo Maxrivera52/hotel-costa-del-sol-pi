@@ -185,13 +185,6 @@ if (btnReservar) {
     });
 }
 
-// ── 6. AÑO DINÁMICO EN FOOTER ─────────────────────────────────────────────────
-const footerAnio = document.querySelector('footer p:last-child');
-if (footerAnio) {
-    footerAnio.textContent =
-        '© ' + new Date().getFullYear() + ' Hotel Wyndham Costa del Sol Chiclayo';
-}
-
 // Ocultar enlace "Iniciar Sesión" y añadir botón Cerrar Sesión si hay sesión activa
 (function () {
     const sesionData = sessionStorage.getItem('wyndham_sesion');

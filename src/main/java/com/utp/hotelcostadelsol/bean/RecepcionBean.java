@@ -19,7 +19,6 @@ import com.utp.hotelcostadelsol.service.RecepcionService;
 import com.utp.hotelcostadelsol.service.ReservaService;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
-import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
@@ -27,7 +26,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.OutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -314,19 +312,8 @@ public class RecepcionBean implements Serializable {
         }
         try {
             ComprobanteDTO almacenado = comprobanteService.obtenerParaDescarga(comp.getIdComprobante(), SesionUsuario.actual());
-            byte[] pdf = pdfService.generarComprobantePdf(almacenado);
-            String nombreArchivo = (almacenado.isFactura() ? "Factura_" : "Boleta_") + almacenado.getNumeroCompleto() + ".pdf";
-            FacesContext fc = FacesContext.getCurrentInstance();
-            ExternalContext ec = fc.getExternalContext();
-            ec.responseReset();
-            ec.setResponseContentType("application/pdf");
-            ec.setResponseContentLength(pdf.length);
-            ec.setResponseHeader("Content-Disposition", "attachment; filename=\"" + nombreArchivo + "\"");
-            try (OutputStream out = ec.getResponseOutputStream()) {
-                out.write(pdf);
-                out.flush();
-            }
-            fc.responseComplete();
+            DescargaArchivo.pdf((almacenado.isFactura() ? "Factura_" : "Boleta_") + almacenado.getNumeroCompleto(),
+                    pdfService.generarComprobantePdf(almacenado));
         } catch (Exception e) {
             ErrorSistema.notificar("Error Comprobante PDF", e);
         }

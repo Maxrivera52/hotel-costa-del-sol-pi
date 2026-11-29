@@ -20,6 +20,7 @@ import com.utp.hotelcostadelsol.dao.ReservaDAO;
 import com.utp.hotelcostadelsol.dao.ReservaServicioDetalleDAO;
 import com.utp.hotelcostadelsol.dao.ServicioAdicionalDAO;
 import com.utp.hotelcostadelsol.dao.TipoHabitacionDAO;
+import com.utp.hotelcostadelsol.model.FormatoFecha;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.CotizacionDTO;
 import com.utp.hotelcostadelsol.model.dto.DisponibilidadDTO;
@@ -438,7 +439,7 @@ public class ReservaService {
             audit.setIdUsuario(idActor);
             audit.setModulo("RESERVAS");
             audit.setAccion("MODIFICAR_RESERVA");
-            audit.setDescripcion("Reserva " + actual.getCodigoReserva() + " modificada (" + checkin + " al " + checkout + ", Total: S/ " + actual.getMontoTotal() + ")");
+            audit.setDescripcion("Reserva " + actual.getCodigoReserva() + " modificada (" + FormatoFecha.rango(checkin, checkout) + ", Total: S/ " + actual.getMontoTotal() + ")");
             auditoriaDAO.registrarEvento(audit);
 
             return actual;

@@ -9,16 +9,15 @@ import com.utp.hotelcostadelsol.service.IReporteExportService;
 import com.utp.hotelcostadelsol.service.ReporteService;
 import com.utp.hotelcostadelsol.service.ValidadorCampos;
 import jakarta.annotation.PostConstruct;
-import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
 import org.apache.commons.lang3.StringUtils;
 
-import java.io.OutputStream;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.function.Function;
 
 /**
  * Managed Bean (@ViewScoped) para reportes gerenciales por periodo (CU12 / RF11 / RN09).
@@ -54,16 +53,9 @@ public class ReporteBean implements Serializable {
             return;
         }
         try {
-            LocalDate ini = ValidadorCampos.parsearFechaIso(fechaInicioStr, "fecha de inicio");
-            LocalDate fin = ValidadorCampos.parsearFechaIso(fechaFinStr, "fecha de fin");
-            this.resumen = reporteService.generarReportePeriodo(ini, fin);
-            if (this.resumen != null) {
-                this.paginadorOcupacion.reiniciar(this.resumen.getOcupacionPorTipo());
-                this.paginadorPagos.reiniciar(this.resumen.getPagos());
-            } else {
-                this.paginadorOcupacion.reiniciar(Collections.emptyList());
-                this.paginadorPagos.reiniciar(Collections.emptyList());
-            }
+            this.resumen = consultarPeriodo();
+            this.paginadorOcupacion.reiniciar(this.resumen.getOcupacionPorTipo());
+            this.paginadorPagos.reiniciar(this.resumen.getPagos());
         } catch (Exception e) {
             FacesContext fc = FacesContext.getCurrentInstance();
             if (fc != null) {
@@ -73,44 +65,40 @@ public class ReporteBean implements Serializable {
     }
 
     public void exportarReservasExcel() {
-        if (!tieneRolAdmin() || resumen == null) {
-            return;
-        }
-        enviarExcel(exportService.exportarReporteReservasExcel(resumen.getReservas()), "Reporte_Reservas_Periodo.xlsx");
+        exportar("Reporte_Reservas", exportService::exportarReporteReservasPeriodoExcel);
     }
 
     public void exportarOcupacionExcel() {
-        if (!tieneRolAdmin() || resumen == null) {
-            return;
-        }
-        enviarExcel(exportService.exportarReporteOcupacionExcel(resumen), "Reporte_Ocupacion_Periodo.xlsx");
+        exportar("Reporte_Ocupacion", exportService::exportarReporteOcupacionExcel);
     }
 
     public void exportarPagosExcel() {
-        if (!tieneRolAdmin() || resumen == null) {
-            return;
-        }
-        enviarExcel(exportService.exportarReporteIngresosPagosExcel(resumen), "Reporte_Ingresos_Pagos_Periodo.xlsx");
+        exportar("Reporte_Ingresos_Pagos", exportService::exportarReporteIngresosPagosExcel);
     }
 
-    private void enviarExcel(byte[] bytes, String filename) {
+    /** Consolidado del periodo escrito en el formulario; falla si las fechas no forman un rango valido. */
+    private ReporteIngresosResumenDTO consultarPeriodo() {
+        LocalDate ini = ValidadorCampos.parsearFechaIso(fechaInicioStr, "fecha de inicio");
+        LocalDate fin = ValidadorCampos.parsearFechaIso(fechaFinStr, "fecha de fin");
+        return reporteService.generarReportePeriodo(ini, fin);
+    }
+
+    /**
+     * Exporta el periodo escrito en el formulario, no el ultimo reporte mostrado: si el usuario cambio
+     * las fechas y no pulso "Generar Reporte", el archivo debe corresponder a las fechas que esta viendo.
+     * El consolidado se consulta aparte y no reemplaza al de pantalla, porque una descarga no redibuja
+     * la pagina y las tablas quedarian mostrando un periodo distinto al que pagina el servidor.
+     */
+    private void exportar(String nombreBase, Function<ReporteIngresosResumenDTO, byte[]> generador) {
+        if (!tieneRolAdmin()) {
+            return;
+        }
         try {
-            FacesContext fc = FacesContext.getCurrentInstance();
-            ExternalContext ec = fc.getExternalContext();
-            ec.responseReset();
-            ec.setResponseContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            ec.setResponseContentLength(bytes.length);
-            ec.setResponseHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
-            try (OutputStream out = ec.getResponseOutputStream()) {
-                out.write(bytes);
-                out.flush();
-            }
-            fc.responseComplete();
+            ReporteIngresosResumenDTO reporte = consultarPeriodo();
+            String periodo = "_del_" + reporte.getFechaInicio() + "_al_" + reporte.getFechaFin();
+            DescargaArchivo.excel(nombreBase + periodo, generador.apply(reporte));
         } catch (Exception e) {
-            FacesContext fc = FacesContext.getCurrentInstance();
-            if (fc != null) {
-                ErrorSistema.notificar("Error Apache POI", e);
-            }
+            ErrorSistema.notificar("No se pudo exportar", e);
         }
     }
 

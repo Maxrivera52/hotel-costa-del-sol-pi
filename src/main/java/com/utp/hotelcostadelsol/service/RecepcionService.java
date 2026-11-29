@@ -19,6 +19,7 @@ import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
 import com.utp.hotelcostadelsol.dao.PagoDAO;
 import com.utp.hotelcostadelsol.dao.ReservaDAO;
 import com.utp.hotelcostadelsol.dao.UsuarioDAO;
+import com.utp.hotelcostadelsol.model.FormatoFecha;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.DatosComprobante;
 import com.utp.hotelcostadelsol.model.dto.EstanciaDTO;
@@ -217,7 +218,7 @@ public class RecepcionService {
             LocalDate hoy = LocalDate.now();
             if (reserva.getFechaCheckout() != null && !hoy.isBefore(reserva.getFechaCheckout())) {
                 throw new IllegalStateException("La estadía de la reserva " + reserva.getCodigoReserva()
-                        + " terminó el " + reserva.getFechaCheckout() + "; ya no admite Check-in.");
+                        + " terminó el " + FormatoFecha.corta(reserva.getFechaCheckout()) + "; ya no admite Check-in.");
             }
 
             HabitacionDTO habitacion = habitacionDAO.findById(idHabitacion)

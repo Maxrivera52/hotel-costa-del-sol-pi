@@ -31,7 +31,7 @@
                 <div class="d-flex flex-wrap gap-2">
                     <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
                         <h:form id="formExportHab" styleClass="m-0">
-                            <h:commandButton value="Exportar Excel (.xlsx) - Apache POI"
+                            <h:commandButton value="Exportar a Excel"
                                              action="#{habitacionBean.exportarExcel}"
                                              styleClass="btn btn-success fw-semibold"/>
                         </h:form>
@@ -329,8 +329,8 @@
                                     <div class="table-responsive">
                                         <h:dataTable value="#{habitacionBean.paginadorBloqueos.pagina}" var="blq" styleClass="table table-sm table-hover table-cds align-middle mb-0">
                                             <h:column><f:facet name="header">Habitación</f:facet><strong class="cds-text-navy">Hab. #{blq.numeroHabitacion}</strong></h:column>
-                                            <h:column><f:facet name="header">Inicio</f:facet>#{blq.fechaInicio}</h:column>
-                                            <h:column><f:facet name="header">Fin</f:facet>#{blq.fechaFin}</h:column>
+                                            <h:column><f:facet name="header">Inicio</f:facet>#{blq.fechaInicioFormateada}</h:column>
+                                            <h:column><f:facet name="header">Fin</f:facet>#{blq.fechaFinFormateada}</h:column>
                                             <h:column><f:facet name="header">Motivo</f:facet>#{blq.motivo}</h:column>
                                             <h:column>
                                                 <f:facet name="header">Acción</f:facet>

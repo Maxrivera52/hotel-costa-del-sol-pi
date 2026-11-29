@@ -13,7 +13,11 @@ public interface IReporteExportService {
 
     byte[] exportarInventarioHabitacionesExcel(List<HabitacionDTO> habitaciones);
 
+    /** Listado de reservas tal como se recibe (por ejemplo, el filtrado en pantalla). */
     byte[] exportarReporteReservasExcel(List<ReservaDTO> reservas);
+
+    /** Reservas de un reporte gerencial; la hoja indica el periodo, igual que Ocupacion e Ingresos/Pagos. */
+    byte[] exportarReporteReservasPeriodoExcel(ReporteIngresosResumenDTO reporte);
 
     byte[] exportarReporteOcupacionExcel(ReporteIngresosResumenDTO reporte);
 

@@ -1,5 +1,7 @@
 package com.utp.hotelcostadelsol.model.dto;
 
+import com.utp.hotelcostadelsol.model.FormatoFecha;
+
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -49,6 +51,9 @@ public class BloqueoHabitacionDTO implements Serializable {
     public void setFechaInicio(LocalDate fechaInicio) { this.fechaInicio = fechaInicio; }
     public LocalDate getFechaFin() { return fechaFin; }
     public void setFechaFin(LocalDate fechaFin) { this.fechaFin = fechaFin; }
+    /** Fechas del bloqueo como dia/mes/año, para mostrarlas en pantalla. */
+    public String getFechaInicioFormateada() { return FormatoFecha.corta(fechaInicio); }
+    public String getFechaFinFormateada() { return FormatoFecha.corta(fechaFin); }
     public String getMotivo() { return motivo; }
     public void setMotivo(String motivo) { this.motivo = motivo; }
     public boolean isActivo() { return activo; }

@@ -1,6 +1,7 @@
 package com.utp.hotelcostadelsol.bean;
 import com.utp.hotelcostadelsol.config.ErrorSistema;
 import com.utp.hotelcostadelsol.config.PaginacionConfig;
+import com.utp.hotelcostadelsol.model.FormatoFecha;
 import com.utp.hotelcostadelsol.model.dto.BloqueoHabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.TipoHabitacionDTO;
@@ -12,7 +13,6 @@ import com.utp.hotelcostadelsol.service.IReporteExportService;
 import com.utp.hotelcostadelsol.service.ValidadorCampos;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
-import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
@@ -20,7 +20,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.OutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -266,7 +265,7 @@ public class HabitacionBean implements Serializable {
             LocalDate fin = ValidadorCampos.parsearFechaIso(bloqueoFinStr, "fecha de fin");
             BloqueoHabitacionDTO b = habitacionService.programarBloqueo(idHabitacionBloqueo, ini, fin, bloqueoMotivo, obtenerIdActor());
             agregarMensajeInfo("Bloqueo Programado",
-                    "Habitación " + b.getNumeroHabitacion() + " bloqueada del " + b.getFechaInicio() + " al " + b.getFechaFin() + ".");
+                    "Habitación " + b.getNumeroHabitacion() + " bloqueada del " + FormatoFecha.rango(b.getFechaInicio(), b.getFechaFin()) + ".");
             this.bloqueoMotivo = null;
             cargarDatos();
         } catch (Exception e) {
@@ -290,22 +289,11 @@ public class HabitacionBean implements Serializable {
             return;
         }
         try {
-            byte[] excelBytes = exportService.exportarInventarioHabitacionesExcel(listaHabitaciones);
-            FacesContext fc = FacesContext.getCurrentInstance();
-            ExternalContext ec = fc.getExternalContext();
-            ec.responseReset();
-            ec.setResponseContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            ec.setResponseContentLength(excelBytes.length);
-            ec.setResponseHeader("Content-Disposition", "attachment; filename=\"Inventario_Habitaciones_CostaDelSol.xlsx\"");
-
-            try (OutputStream out = ec.getResponseOutputStream()) {
-                out.write(excelBytes);
-                out.flush();
-            }
-            fc.responseComplete();
+            DescargaArchivo.excel("Inventario_Habitaciones_CostaDelSol",
+                    exportService.exportarInventarioHabitacionesExcel(listaHabitaciones));
         } catch (Exception e) {
             LOGGER.error("Error al exportar Excel de habitaciones: {}", e.getMessage());
-            agregarMensajeError("Error Apache POI", "No se pudo generar el archivo Excel.");
+            agregarMensajeError("No se pudo exportar", "No se pudo generar el archivo Excel.");
         }
     }
 

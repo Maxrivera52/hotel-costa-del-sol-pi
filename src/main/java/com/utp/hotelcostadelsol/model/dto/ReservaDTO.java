@@ -1,5 +1,7 @@
 package com.utp.hotelcostadelsol.model.dto;
 
+import com.utp.hotelcostadelsol.model.FormatoFecha;
+
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -113,6 +115,9 @@ public class ReservaDTO implements Serializable {
     public void setFechaCheckin(LocalDate fechaCheckin) { this.fechaCheckin = fechaCheckin; }
     public LocalDate getFechaCheckout() { return fechaCheckout; }
     public void setFechaCheckout(LocalDate fechaCheckout) { this.fechaCheckout = fechaCheckout; }
+    /** Fechas de la estadia como dia/mes/año, para mostrarlas en pantalla. */
+    public String getFechaCheckinFormateada() { return FormatoFecha.corta(fechaCheckin); }
+    public String getFechaCheckoutFormateada() { return FormatoFecha.corta(fechaCheckout); }
     public Integer getNumeroHuespedes() { return numeroHuespedes; }
     public void setNumeroHuespedes(Integer numeroHuespedes) { this.numeroHuespedes = numeroHuespedes; }
     public Boolean getSolicitaFactura() { return solicitaFactura; }

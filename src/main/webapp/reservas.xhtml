@@ -30,7 +30,7 @@
                 <h:panelGroup rendered="#{loginBean.esPersonalOperativo}">
                     <div>
                         <h:form id="formExportReservas">
-                            <h:commandButton value="Exportar Reporte Excel (.xlsx) - Apache POI"
+                            <h:commandButton value="Exportar a Excel"
                                              action="#{reservaBean.exportarExcel}"
                                              styleClass="btn btn-success fw-semibold"/>
                         </h:form>
@@ -132,7 +132,7 @@
                         <h:panelGroup rendered="#{reservaBean.reservaDetalle ne null}">
                             <div class="row g-3 mb-4">
                                 <div class="col-md-6 col-lg-3"><strong>Cliente:</strong> #{reservaBean.reservaDetalle.nombreCliente}</div>
-                                <div class="col-md-6 col-lg-3"><strong>Fechas:</strong> #{reservaBean.reservaDetalle.fechaCheckin} al #{reservaBean.reservaDetalle.fechaCheckout}</div>
+                                <div class="col-md-6 col-lg-3"><strong>Fechas:</strong> #{reservaBean.reservaDetalle.fechaCheckinFormateada} al #{reservaBean.reservaDetalle.fechaCheckoutFormateada}</div>
                                 <div class="col-md-6 col-lg-3"><strong>Total / Pagado:</strong> S/ #{reservaBean.reservaDetalle.montoTotal} / S/ #{reservaBean.reservaDetalle.montoPagado}</div>
                                 <div class="col-md-6 col-lg-3"><strong>Saldo Pendiente:</strong> <span class="text-danger fw-bold">S/ #{reservaBean.reservaDetalle.saldoPendiente}</span></div>
                                 <h:panelGroup rendered="#{not empty reservaBean.reservaDetalle.tituloPaquete}" layout="block" styleClass="col-12">
@@ -498,8 +498,8 @@
                                     </h:column>
                                     <h:column>
                                         <f:facet name="header">Check-in / Check-out</f:facet>
-                                        <div><i class="bi bi-box-arrow-in-right text-success"></i> #{res.fechaCheckin}</div>
-                                        <div><i class="bi bi-box-arrow-right text-danger"></i> #{res.fechaCheckout} (#{res.cantidadNoches} noches)</div>
+                                        <div><i class="bi bi-box-arrow-in-right text-success"></i> #{res.fechaCheckinFormateada}</div>
+                                        <div><i class="bi bi-box-arrow-right text-danger"></i> #{res.fechaCheckoutFormateada} (#{res.cantidadNoches} noches)</div>
                                     </h:column>
                                     <h:column>
                                         <f:facet name="header">Total / Saldo</f:facet>

@@ -5,6 +5,7 @@ import com.utp.hotelcostadelsol.dao.ComprobanteDAO;
 import com.utp.hotelcostadelsol.dao.IComprobanteDAO;
 import com.utp.hotelcostadelsol.dao.IUsuarioDAO;
 import com.utp.hotelcostadelsol.dao.UsuarioDAO;
+import com.utp.hotelcostadelsol.model.FormatoFecha;
 import com.utp.hotelcostadelsol.model.dto.ComprobanteDTO;
 import com.utp.hotelcostadelsol.model.dto.DatosComprobante;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
@@ -148,7 +149,7 @@ public class ComprobanteService {
             sb.append(" - ").append(reserva.getNombreTipoHabitacion().trim());
         }
         if (reserva.getFechaCheckin() != null && reserva.getFechaCheckout() != null) {
-            sb.append(" (").append(reserva.getFechaCheckin()).append(" al ").append(reserva.getFechaCheckout()).append(")");
+            sb.append(" (").append(FormatoFecha.rango(reserva.getFechaCheckin(), reserva.getFechaCheckout())).append(")");
         }
         return sb.toString();
     }

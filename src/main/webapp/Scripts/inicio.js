@@ -81,14 +81,6 @@ elementosReveal.forEach(function (el) {
     observador.observe(el);
 });
 
-// ── 6. AÑO DINÁMICO EN FOOTER ────────────────────────────────────────────────
-const footerAnio = document.querySelector('footer p:last-child');
-if (footerAnio) {
-    const anioActual = new Date().getFullYear();
-    footerAnio.textContent =
-        '© ' + anioActual + ' Hotel Wyndham Costa del Sol Chiclayo';
-}
-
 // ── 7. OCULTAR ENLACE DE LOGIN SI HAY SESIÓN ACTIVA ─────────────────────────
 (function () {
     const sesionData = sessionStorage.getItem('wyndham_sesion');

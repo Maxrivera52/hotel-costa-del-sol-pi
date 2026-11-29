@@ -30,7 +30,6 @@ import com.utp.hotelcostadelsol.service.UsuarioService;
 import com.utp.hotelcostadelsol.service.ValidadorCampos;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
-import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
@@ -38,7 +37,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.OutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -448,8 +446,7 @@ public class ReservaBean implements Serializable {
         }
         try {
             UsuarioDTO cliente = res.getIdCliente() != null ? usuarioDAO.findById(res.getIdCliente()).orElse(null) : null;
-            byte[] pdf = pdfService.generarVoucherReservaPdf(res, cliente);
-            enviarPdfResponse(pdf, "Voucher_" + res.getCodigoReserva() + ".pdf");
+            DescargaArchivo.pdf("Voucher_" + res.getCodigoReserva(), pdfService.generarVoucherReservaPdf(res, cliente));
         } catch (Exception e) {
             ErrorSistema.notificar("Error PDF", e);
         }
@@ -465,8 +462,8 @@ public class ReservaBean implements Serializable {
         }
         try {
             ComprobanteDTO almacenado = comprobanteService.obtenerParaDescarga(comp.getIdComprobante(), obtenerUsuarioSesion());
-            byte[] pdf = pdfService.generarComprobantePdf(almacenado);
-            enviarPdfResponse(pdf, (almacenado.isFactura() ? "Factura_" : "Boleta_") + almacenado.getNumeroCompleto() + ".pdf");
+            DescargaArchivo.pdf((almacenado.isFactura() ? "Factura_" : "Boleta_") + almacenado.getNumeroCompleto(),
+                    pdfService.generarComprobantePdf(almacenado));
         } catch (Exception e) {
             ErrorSistema.notificar("Error PDF", e);
         }
@@ -519,37 +516,11 @@ public class ReservaBean implements Serializable {
             return;
         }
         try {
-            byte[] excelBytes = exportService.exportarReporteReservasExcel(listaReservas);
-            FacesContext fc = FacesContext.getCurrentInstance();
-            ExternalContext ec = fc.getExternalContext();
-            ec.responseReset();
-            ec.setResponseContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            ec.setResponseContentLength(excelBytes.length);
-            ec.setResponseHeader("Content-Disposition", "attachment; filename=\"Reporte_Reservas_CostaDelSol.xlsx\"");
-
-            try (OutputStream out = ec.getResponseOutputStream()) {
-                out.write(excelBytes);
-                out.flush();
-            }
-            fc.responseComplete();
+            DescargaArchivo.excel("Reporte_Reservas_CostaDelSol", exportService.exportarReporteReservasExcel(listaReservas));
         } catch (Exception e) {
             LOGGER.error("Error al exportar Excel de reservas: {}", e.getMessage());
-            agregarMensaje(FacesMessage.SEVERITY_ERROR, "Error Apache POI", "No se pudo exportar el reporte Excel.");
+            agregarMensaje(FacesMessage.SEVERITY_ERROR, "No se pudo exportar", "No se pudo exportar el reporte Excel.");
         }
-    }
-
-    private void enviarPdfResponse(byte[] pdfBytes, String filename) throws Exception {
-        FacesContext fc = FacesContext.getCurrentInstance();
-        ExternalContext ec = fc.getExternalContext();
-        ec.responseReset();
-        ec.setResponseContentType("application/pdf");
-        ec.setResponseContentLength(pdfBytes.length);
-        ec.setResponseHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
-        try (OutputStream out = ec.getResponseOutputStream()) {
-            out.write(pdfBytes);
-            out.flush();
-        }
-        fc.responseComplete();
     }
 
     private LocalDate parseOptionalDate(String raw) {

@@ -213,7 +213,7 @@
                                     <h:dataTable value="#{usuarioBean.paginadorHistorial.pagina}" var="hr" styleClass="table table-sm table-striped table-cds align-middle mb-0">
                                         <h:column><f:facet name="header">Código</f:facet><strong class="cds-text-navy">#{hr.codigoReserva}</strong></h:column>
                                         <h:column><f:facet name="header">Categoría</f:facet>#{hr.nombreTipoHabitacion} (Hab: #{hr.numeroHabitacion})</h:column>
-                                        <h:column><f:facet name="header">Fechas</f:facet>#{hr.fechaCheckin} al #{hr.fechaCheckout}</h:column>
+                                        <h:column><f:facet name="header">Fechas</f:facet>#{hr.fechaCheckinFormateada} al #{hr.fechaCheckoutFormateada}</h:column>
                                         <h:column><f:facet name="header">Total</f:facet>S/ #{hr.montoTotal}</h:column>
                                         <h:column><f:facet name="header">Estado</f:facet><span class="badge badge-cds-subtle">#{hr.estado}</span></h:column>
                                     </h:dataTable>

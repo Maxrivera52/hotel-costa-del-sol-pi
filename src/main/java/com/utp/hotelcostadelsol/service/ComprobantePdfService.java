@@ -11,6 +11,7 @@ import com.lowagie.text.Phrase;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import com.utp.hotelcostadelsol.model.FormatoFecha;
 import com.utp.hotelcostadelsol.model.dto.ComprobanteDTO;
 import com.utp.hotelcostadelsol.model.dto.ReservaDTO;
 import com.utp.hotelcostadelsol.model.dto.UsuarioDTO;
@@ -20,6 +21,8 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 /**
@@ -32,6 +35,17 @@ public class ComprobantePdfService implements IComprobantePdfService {
     private static final Color BRAND_GOLD = new Color(199, 164, 75);
     private static final Color ROW_ALT = new Color(245, 247, 250);
     private static final DateTimeFormatter FECHA_EMISION = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    /** Reloj con el que se fecha el voucher; las pruebas lo fijan para obtener un resultado estable. */
+    private final Clock reloj;
+
+    public ComprobantePdfService() {
+        this(Clock.systemDefaultZone());
+    }
+
+    ComprobantePdfService(Clock reloj) {
+        this.reloj = Preconditions.checkNotNull(reloj, "El reloj es obligatorio.");
+    }
 
     @Override
     public byte[] generarComprobantePdf(ComprobanteDTO comprobante) {
@@ -179,6 +193,9 @@ public class ComprobantePdfService implements IComprobantePdfService {
             cell.setBorder(0);
             cell.addElement(new Paragraph("HOTEL WYNDHAM COSTA DEL SOL CHICLAYO", titleFont));
             cell.addElement(new Paragraph("VOUCHER OFICIAL DE RESERVA · CÓDIGO " + reserva.getCodigoReserva(), goldFont));
+            // El voucher no se almacena: su fecha de emision es el momento en que se genera
+            cell.addElement(new Paragraph("Emisión: " + LocalDateTime.now(reloj).format(FECHA_EMISION),
+                    FontFactory.getFont(FontFactory.HELVETICA, 8, Color.LIGHT_GRAY)));
             banner.addCell(cell);
             doc.add(banner);
             doc.add(new Paragraph(" "));
@@ -190,8 +207,8 @@ public class ComprobantePdfService implements IComprobantePdfService {
                     ? cliente.getDocumentoTipo() + " " + cliente.getDocumentoNumero() : "Por confirmar", boldFont, normalFont);
             addInfoCell(info, "CATEGORÍA", StringUtils.defaultString(reserva.getNombreTipoHabitacion()), boldFont, normalFont);
             addInfoCell(info, "HABITACIÓN ASIGNADA", StringUtils.defaultIfBlank(reserva.getNumeroHabitacion(), "Asignación en Check-in"), boldFont, normalFont);
-            addInfoCell(info, "CHECK-IN", String.valueOf(reserva.getFechaCheckin()), boldFont, normalFont);
-            addInfoCell(info, "CHECK-OUT", String.valueOf(reserva.getFechaCheckout()), boldFont, normalFont);
+            addInfoCell(info, "CHECK-IN", FormatoFecha.corta(reserva.getFechaCheckin()), boldFont, normalFont);
+            addInfoCell(info, "CHECK-OUT", FormatoFecha.corta(reserva.getFechaCheckout()), boldFont, normalFont);
             addInfoCell(info, "NOCHES / HUÉSPEDES", reserva.getCantidadNoches() + " noche(s) · " + reserva.getNumeroHuespedes() + " huésped(es)", boldFont, normalFont);
             addInfoCell(info, "ESTADO ACTUAL", StringUtils.defaultString(reserva.getEstado()), boldFont, normalFont);
             addInfoCell(info, "IMPORTE TOTAL", "S/ " + reserva.getMontoTotal(), boldFont, normalFont);

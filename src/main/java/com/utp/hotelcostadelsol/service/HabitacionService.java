@@ -13,6 +13,7 @@ import com.utp.hotelcostadelsol.dao.IReservaDAO;
 import com.utp.hotelcostadelsol.dao.ITipoHabitacionDAO;
 import com.utp.hotelcostadelsol.dao.ReservaDAO;
 import com.utp.hotelcostadelsol.dao.TipoHabitacionDAO;
+import com.utp.hotelcostadelsol.model.FormatoFecha;
 import com.utp.hotelcostadelsol.model.dto.AuditoriaDTO;
 import com.utp.hotelcostadelsol.model.dto.BloqueoHabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
@@ -287,7 +288,7 @@ public class HabitacionService {
 
         BloqueoHabitacionDTO guardado = bloqueoHabitacionDAO.save(bloqueo);
         registrarAuditoria(idActor, "PROGRAMAR_BLOQUEO",
-                "Bloqueo programado para Hab. " + hab.getNumero() + " del " + fechaInicio + " al " + fechaFin + ": " + cleanMotivo);
+                "Bloqueo programado para Hab. " + hab.getNumero() + " del " + FormatoFecha.rango(fechaInicio, fechaFin) + ": " + cleanMotivo);
         return guardado;
     }
 

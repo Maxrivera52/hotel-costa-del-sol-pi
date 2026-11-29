@@ -1,6 +1,7 @@
 package com.utp.hotelcostadelsol.service;
 
 import com.google.common.base.Preconditions;
+import com.utp.hotelcostadelsol.model.FormatoFecha;
 import com.utp.hotelcostadelsol.model.dto.HabitacionDTO;
 import com.utp.hotelcostadelsol.model.dto.PagoDTO;
 import com.utp.hotelcostadelsol.model.dto.ReporteIngresosResumenDTO;
@@ -19,6 +20,7 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -91,7 +93,18 @@ public class ExcelExportService implements IReporteExportService {
     @Override
     public byte[] exportarReporteReservasExcel(List<ReservaDTO> reservas) {
         Preconditions.checkNotNull(reservas, "La lista de reservas no puede ser nula");
+        return construirReporteReservas(reservas, null);
+    }
 
+    @Override
+    public byte[] exportarReporteReservasPeriodoExcel(ReporteIngresosResumenDTO reporte) {
+        Preconditions.checkNotNull(reporte, "El reporte consolidado no puede ser nulo");
+        List<ReservaDTO> reservas = reporte.getReservas() != null ? reporte.getReservas() : List.of();
+        return construirReporteReservas(reservas, textoPeriodo(reporte));
+    }
+
+    /** @param periodo texto del periodo que encabeza la hoja, o null si el listado no corresponde a un periodo */
+    private byte[] construirReporteReservas(List<ReservaDTO> reservas, String periodo) {
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
@@ -101,14 +114,15 @@ public class ExcelExportService implements IReporteExportService {
             CellStyle currencyStyle = crearEstiloMoneda(workbook);
 
             String[] headers = {"Código Reserva", "Huésped / Cliente", "Categoría", "Habitación", "Check-in", "Check-out", "Noches", "Estado", "Monto Total (S/)"};
-            Row headerRow = sheet.createRow(0);
+            int filaEncabezados = escribirPeriodo(workbook, sheet, periodo, headers.length);
+            Row headerRow = sheet.createRow(filaEncabezados);
             for (int i = 0; i < headers.length; i++) {
                 Cell cell = headerRow.createCell(i);
                 cell.setCellValue(headers[i]);
                 cell.setCellStyle(headerStyle);
             }
 
-            int rowIdx = 1;
+            int rowIdx = filaEncabezados + 1;
             BigDecimal sumaTotal = BigDecimal.ZERO;
 
             for (ReservaDTO r : CollectionUtils.emptyIfNull(reservas)) {
@@ -118,8 +132,8 @@ public class ExcelExportService implements IReporteExportService {
                 crearCelda(row, 1, StringUtils.defaultIfBlank(r.getNombreCliente(), "Huésped"), dataStyle);
                 crearCelda(row, 2, StringUtils.defaultString(r.getNombreTipoHabitacion()), dataStyle);
                 crearCelda(row, 3, StringUtils.defaultIfBlank(r.getNumeroHabitacion(), "Sin asignar"), dataStyle);
-                crearCelda(row, 4, r.getFechaCheckin() != null ? r.getFechaCheckin().toString() : "-", dataStyle);
-                crearCelda(row, 5, r.getFechaCheckout() != null ? r.getFechaCheckout().toString() : "-", dataStyle);
+                crearCelda(row, 4, FormatoFecha.corta(r.getFechaCheckin()), dataStyle);
+                crearCelda(row, 5, FormatoFecha.corta(r.getFechaCheckout()), dataStyle);
                 crearCelda(row, 6, String.valueOf(r.getCantidadNoches()), dataStyle);
                 crearCelda(row, 7, StringUtils.defaultString(r.getEstado()), dataStyle);
 
@@ -156,6 +170,7 @@ public class ExcelExportService implements IReporteExportService {
     @Override
     public byte[] exportarReporteOcupacionExcel(ReporteIngresosResumenDTO reporte) {
         Preconditions.checkNotNull(reporte, "El reporte consolidado no puede ser nulo");
+        String periodo = textoPeriodo(reporte);
 
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -165,14 +180,15 @@ public class ExcelExportService implements IReporteExportService {
             CellStyle dataStyle = crearEstiloCeldaDatos(workbook);
 
             String[] headers = {"Categoría", "Habitaciones Activas", "Noches Disponibles", "Noches Ocupadas", "% Ocupación", "Reservas en Período"};
-            Row headerRow = sheet.createRow(0);
+            int filaEncabezados = escribirPeriodo(workbook, sheet, periodo, headers.length);
+            Row headerRow = sheet.createRow(filaEncabezados);
             for (int i = 0; i < headers.length; i++) {
                 Cell cell = headerRow.createCell(i);
                 cell.setCellValue(headers[i]);
                 cell.setCellStyle(headerStyle);
             }
 
-            int rowIdx = 1;
+            int rowIdx = filaEncabezados + 1;
             for (ReporteOcupacionDTO oc : CollectionUtils.emptyIfNull(reporte.getOcupacionPorTipo())) {
                 Row row = sheet.createRow(rowIdx++);
                 crearCelda(row, 0, StringUtils.defaultString(oc.getNombreTipo()), dataStyle);
@@ -187,7 +203,7 @@ public class ExcelExportService implements IReporteExportService {
                 sheet.autoSizeColumn(i);
             }
             workbook.write(out);
-            LOGGER.info("Reporte Excel (.xlsx) de ocupacion generado con Apache POI ({} categorias).", rowIdx - 1);
+            LOGGER.info("Reporte Excel (.xlsx) de ocupacion generado con Apache POI ({} categorias).", rowIdx - filaEncabezados - 1);
             return out.toByteArray();
         } catch (IOException e) {
             LOGGER.error("Error al generar Excel de ocupacion: {}", e.getMessage());
@@ -198,6 +214,7 @@ public class ExcelExportService implements IReporteExportService {
     @Override
     public byte[] exportarReporteIngresosPagosExcel(ReporteIngresosResumenDTO reporte) {
         Preconditions.checkNotNull(reporte, "El reporte consolidado no puede ser nulo");
+        String periodo = textoPeriodo(reporte);
 
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -208,14 +225,15 @@ public class ExcelExportService implements IReporteExportService {
             CellStyle currencyStyle = crearEstiloMoneda(workbook);
 
             String[] headers = {"Fecha Pago", "Código Reserva", "Método de Pago", "N° Operación", "Estado", "Monto Cobrado (S/)"};
-            Row headerRow = sheet.createRow(0);
+            int filaEncabezados = escribirPeriodo(workbook, sheet, periodo, headers.length);
+            Row headerRow = sheet.createRow(filaEncabezados);
             for (int i = 0; i < headers.length; i++) {
                 Cell cell = headerRow.createCell(i);
                 cell.setCellValue(headers[i]);
                 cell.setCellStyle(headerStyle);
             }
 
-            int rowIdx = 1;
+            int rowIdx = filaEncabezados + 1;
             BigDecimal totalCobrado = BigDecimal.ZERO;
             for (PagoDTO p : CollectionUtils.emptyIfNull(reporte.getPagos())) {
                 Row row = sheet.createRow(rowIdx++);
@@ -248,6 +266,36 @@ public class ExcelExportService implements IReporteExportService {
             LOGGER.error("Error al generar Excel de ingresos y pagos: {}", e.getMessage());
             throw new RuntimeException("Error al exportar reporte de ingresos y pagos", e);
         }
+    }
+
+    /** Texto que identifica el periodo de un reporte gerencial, con el mismo formato de fecha de sus filas. */
+    private static String textoPeriodo(ReporteIngresosResumenDTO reporte) {
+        Preconditions.checkArgument(reporte.getFechaInicio() != null && reporte.getFechaFin() != null,
+                "El reporte debe indicar las fechas de inicio y fin de su período.");
+        return "Período del " + FormatoFecha.rango(reporte.getFechaInicio(), reporte.getFechaFin());
+    }
+
+    /**
+     * Escribe el periodo en la primera fila y deja una fila en blanco antes de la tabla, para que Excel
+     * siga reconociendo los encabezados al filtrar u ordenar. La celda se combina a lo ancho de la tabla
+     * para que el texto no ensanche la primera columna al autoajustar.
+     *
+     * @return indice de la fila donde deben ir los encabezados (0 si la hoja no lleva periodo)
+     */
+    private int escribirPeriodo(Workbook wb, Sheet sheet, String periodo, int columnas) {
+        if (periodo == null) {
+            return 0;
+        }
+        CellStyle estilo = wb.createCellStyle();
+        Font fuente = wb.createFont();
+        fuente.setBold(true);
+        estilo.setFont(fuente);
+
+        Cell celda = sheet.createRow(0).createCell(0);
+        celda.setCellValue(periodo);
+        celda.setCellStyle(estilo);
+        sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, columnas - 1));
+        return 2;
     }
 
     private void crearCelda(Row row, int col, String valor, CellStyle style) {
