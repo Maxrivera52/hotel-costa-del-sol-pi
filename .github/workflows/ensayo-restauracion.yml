@@ -1,0 +1,83 @@
+name: Mantenimiento - ensayo de restauracion
+
+# Cron semanal: restaura el ultimo respaldo correcto en un PostgreSQL aislado
+# (un contenedor dentro del ejecutor) y comprueba reservas, pagos y estancias.
+# Domingos 08:00 UTC = 03:00 en Lima (UTC-5), una hora despues del respaldo.
+on:
+  schedule:
+    - cron: '0 8 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: ensayo-restauracion
+  cancel-in-progress: false
+
+jobs:
+  ensayo:
+    name: Restaurar y verificar consistencia
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      GH_TOKEN: ${{ github.token }}
+      RESTORE_ADMIN_URL: postgresql://postgres:ensayo@localhost:5433/postgres
+      TITULO_ALERTA: 'ALERTA: fallo el ensayo de restauracion'
+      URL_EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar el ultimo respaldo correcto
+        id: descarga
+        run: |
+          RUN_ID="$(gh run list --workflow respaldo-postgres.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::No hay ningun respaldo correcto que restaurar."
+            exit 1
+          fi
+          gh run download "$RUN_ID" --dir descarga
+          ARCHIVO="$(find descarga -name '*.dump.enc' | sort | tail -n 1)"
+          if [ -z "$ARCHIVO" ]; then
+            echo "::error::El artefacto del respaldo no contiene ninguna copia."
+            exit 1
+          fi
+          echo "archivo=$ARCHIVO" >> "$GITHUB_OUTPUT"
+          echo "major=$(cat "$(dirname "$ARCHIVO")/version_servidor.txt")" >> "$GITHUB_OUTPUT"
+          echo "Respaldo de la ejecucion $RUN_ID: $(basename "$ARCHIVO")"
+
+      - name: Instalar el cliente de PostgreSQL de la version del respaldo
+        env:
+          VERSION_SERVIDOR: ${{ steps.descarga.outputs.major }}
+        run: bash scripts/mantenimiento/instalar_cliente_postgres.sh "$VERSION_SERVIDOR"
+
+      - name: Levantar un PostgreSQL aislado
+        env:
+          VERSION_SERVIDOR: ${{ steps.descarga.outputs.major }}
+        run: |
+          docker run -d --name pg-ensayo -e POSTGRES_PASSWORD=ensayo -p 5433:5432 "postgres:$VERSION_SERVIDOR"
+          for intento in $(seq 1 30); do
+            if psql "$RESTORE_ADMIN_URL" -X -At -c 'SELECT 1' >/dev/null 2>&1; then
+              echo "PostgreSQL aislado listo"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::El PostgreSQL aislado no respondio a tiempo."
+          exit 1
+
+      - name: Restaurar y verificar
+        env:
+          ARCHIVO: ${{ steps.descarga.outputs.archivo }}
+        run: bash scripts/mantenimiento/restaurar_y_verificar.sh "$ARCHIVO"
+
+      - name: Abrir o actualizar la alerta
+        if: failure()
+        run: bash scripts/monitoreo/alerta_github.sh abrir "$TITULO_ALERTA" "El ensayo de restauracion no se completo o la copia no supero los controles. Ejecucion: $URL_EJECUCION"
+
+      - name: Cerrar la alerta si estaba abierta
+        if: success()
+        run: bash scripts/monitoreo/alerta_github.sh cerrar "$TITULO_ALERTA" "Ensayo de restauracion correcto. Ejecucion: $URL_EJECUCION"

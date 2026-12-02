@@ -6,3 +6,6 @@ logs/
 *.iml
 nbproject/private/
 docs/
+# Salidas locales de los scripts de mantenimiento y monitoreo
+respaldos/
+registros_monitoreo/

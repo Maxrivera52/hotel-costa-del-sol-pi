@@ -1,0 +1,53 @@
+name: Monitoreo - reporte diario de latencia
+
+# Cron diario: mide el portal durante 5 minutos (30 rondas cada 10 segundos),
+# calcula disponibilidad y latencia p50/p95 por ruta y conserva las mediciones.
+# 13:05 UTC = 08:05 en Lima. Coincide con uno de los sondeos para que los
+# servicios serverless solo se reactiven una vez.
+on:
+  schedule:
+    - cron: '5 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitoreo-reporte
+  cancel-in-progress: false
+
+jobs:
+  reporte:
+    name: Muestra de 5 minutos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Medir durante 5 minutos
+        env:
+          RONDAS: '30'
+          INTERVALO_S: '10'
+          REGISTRO_CSV: reporte/sondeos.csv
+        run: bash scripts/monitoreo/sondeo_disponibilidad.sh
+
+      - name: Resumen
+        if: always()
+        run: |
+          if [ -f reporte/sondeos.csv ]; then
+            bash scripts/monitoreo/resumen_sondeos.sh reporte/sondeos.csv | tee reporte/resumen.txt
+            {
+              echo "### Reporte diario de monitoreo"
+              echo ""
+              bash scripts/monitoreo/resumen_sondeos.sh --markdown reporte/sondeos.csv
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Conservar las mediciones (30 dias)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-monitoreo-${{ github.run_id }}
+          path: reporte/
+          retention-days: 30
+          if-no-files-found: warn

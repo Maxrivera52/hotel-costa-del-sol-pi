@@ -1,0 +1,33 @@
+# ==============================================================================
+# Ejemplo de crontab para un servidor Linux propio
+# Hotel Wyndham Costa del Sol Chiclayo
+#
+# En el despliegue actual estas tareas las programa GitHub Actions
+# (.github/workflows). Este archivo sirve para ejecutarlas desde un servidor:
+#   1. Copiar el repositorio en /opt/hotel-costa-del-sol-pi
+#   2. Crear /etc/hotel-costa-del-sol/entorno con permisos 600 y este contenido:
+#        export DATABASE_URL='postgresql://usuario:clave@host:puerto/base'
+#        export BACKUP_PASSPHRASE='frase larga y secreta'
+#        export RESTORE_ADMIN_URL='postgresql://postgres:clave@localhost:5432/postgres'
+#        export BACKUP_DIR='/var/respaldos/hotel-costa-del-sol'
+#   3. Instalar con:  crontab crontab.ejemplo
+#
+# Formato:  minuto hora dia-del-mes mes dia-de-la-semana  comando
+# Las horas son las del servidor (se asume hora de Lima).
+# ==============================================================================
+SHELL=/bin/bash
+PROYECTO=/opt/hotel-costa-del-sol-pi
+ENTORNO=/etc/hotel-costa-del-sol/entorno
+REGISTROS=/var/log/hotel-costa-del-sol
+
+# Respaldo diario de PostgreSQL a las 02:00
+0 2 * * *   . $ENTORNO && bash $PROYECTO/scripts/mantenimiento/respaldo_postgres.sh >> $REGISTROS/respaldo.log 2>&1
+
+# Ensayo de restauracion semanal: domingos a las 03:00, con la copia mas reciente
+0 3 * * 0   . $ENTORNO && bash $PROYECTO/scripts/mantenimiento/restaurar_y_verificar.sh "$(ls -t $BACKUP_DIR/hotel_costa_sol_*.dump* | grep -v sha256 | head -n 1)" >> $REGISTROS/restauracion.log 2>&1
+
+# Sondeo de disponibilidad cada 6 horas (los servicios serverless se reactivan con cada sondeo)
+5 2,8,14,20 * * *   . $ENTORNO && REGISTRO_CSV=$REGISTROS/sondeos_$(date +\%Y\%m).csv bash $PROYECTO/scripts/monitoreo/sondeo_disponibilidad.sh >> $REGISTROS/sondeo.log 2>&1
+
+# Reporte diario de latencia a las 08:05: muestra de 5 minutos y resumen
+5 8 * * *   . $ENTORNO && RONDAS=30 INTERVALO_S=10 REGISTRO_CSV=$REGISTROS/reporte_$(date +\%Y\%m\%d).csv bash $PROYECTO/scripts/monitoreo/sondeo_disponibilidad.sh >> $REGISTROS/sondeo.log 2>&1; bash $PROYECTO/scripts/monitoreo/resumen_sondeos.sh $REGISTROS/reporte_$(date +\%Y\%m\%d).csv > $REGISTROS/resumen_$(date +\%Y\%m\%d).txt

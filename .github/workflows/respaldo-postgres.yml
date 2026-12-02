@@ -1,0 +1,72 @@
+name: Mantenimiento - respaldo de PostgreSQL
+
+# Cron diario: copia de la base de datos de produccion.
+# Las horas de GitHub Actions estan en UTC: 07:00 UTC = 02:00 en Lima (UTC-5).
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: respaldo-postgres
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    name: pg_dump, verificacion, cifrado y publicacion
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      GH_TOKEN: ${{ github.token }}
+      TITULO_ALERTA: 'ALERTA: fallo el respaldo de PostgreSQL'
+      URL_EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar secretos
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Faltan los secretos DATABASE_URL o BACKUP_PASSPHRASE (Settings > Secrets and variables > Actions). No se genero ningun respaldo."
+            exit 1
+          fi
+
+      - name: Instalar el cliente de PostgreSQL de la version del servidor
+        id: cliente
+        run: bash scripts/mantenimiento/instalar_cliente_postgres.sh
+
+      - name: Generar el respaldo
+        id: respaldo
+        env:
+          BACKUP_DIR: respaldos
+          EXIGIR_CIFRADO: '1'
+          VERSION_SERVIDOR: ${{ steps.cliente.outputs.major }}
+        run: |
+          bash scripts/mantenimiento/respaldo_postgres.sh
+          echo "$VERSION_SERVIDOR" > respaldos/version_servidor.txt
+
+      # El repositorio es publico: solo se publica la copia cifrada.
+      - name: Publicar la copia cifrada (14 dias de retencion)
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-postgres-${{ github.run_id }}
+          path: |
+            respaldos/*.dump.enc
+            respaldos/*.dump.enc.sha256
+            respaldos/registro_respaldos.csv
+            respaldos/version_servidor.txt
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Abrir o actualizar la alerta
+        if: failure()
+        run: bash scripts/monitoreo/alerta_github.sh abrir "$TITULO_ALERTA" "El respaldo programado no se completo. Se conserva la ultima copia valida. Ejecucion: $URL_EJECUCION"
+
+      - name: Cerrar la alerta si estaba abierta
+        if: success()
+        run: bash scripts/monitoreo/alerta_github.sh cerrar "$TITULO_ALERTA" "Respaldo correcto. Ejecucion: $URL_EJECUCION"

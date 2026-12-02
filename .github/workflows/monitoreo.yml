@@ -1,0 +1,62 @@
+name: Monitoreo - sondeo de disponibilidad
+
+# Cron cada 6 horas: comprueba el portal publicado y, si existe el secreto
+# DATABASE_URL, PostgreSQL. Abre una incidencia cuando un control falla tres
+# veces seguidas y la cierra cuando el servicio se recupera.
+#
+# Frecuencia: los servicios de Railway estan en modo serverless y cada sondeo
+# los reactiva unos minutos. Un sondeo cada 5 minutos los mantendria encendidos
+# todo el dia y aumentaria el consumo; por eso se ejecuta 4 veces al dia.
+# Horas en UTC: 01:05, 07:05, 13:05 y 19:05 = 20:05, 02:05, 08:05 y 14:05 en Lima.
+on:
+  schedule:
+    - cron: '5 1,7,13,19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: monitoreo-sondeo
+  cancel-in-progress: false
+
+jobs:
+  sondeo:
+    name: Portal y base de datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITULO_ALERTA: 'ALERTA: portal no disponible'
+      URL_EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sondear
+        id: sondeo
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REGISTRO_CSV: sondeo.csv
+        run: bash scripts/monitoreo/sondeo_disponibilidad.sh
+
+      - name: Resumen de la ejecucion
+        if: always()
+        run: |
+          if [ -f sondeo.csv ]; then
+            {
+              echo "### Sondeo de disponibilidad"
+              echo ""
+              bash scripts/monitoreo/resumen_sondeos.sh --markdown sondeo.csv
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Abrir o actualizar la alerta
+        if: failure() && steps.sondeo.outcome == 'failure'
+        env:
+          CRITICOS: ${{ steps.sondeo.outputs.criticos }}
+        run: bash scripts/monitoreo/alerta_github.sh abrir "$TITULO_ALERTA" "Sin respuesta correcta tras tres intentos consecutivos en: $CRITICOS. Ejecucion: $URL_EJECUCION"
+
+      - name: Cerrar la alerta si estaba abierta
+        if: success()
+        run: bash scripts/monitoreo/alerta_github.sh cerrar "$TITULO_ALERTA" "Servicio recuperado: todos los controles respondieron. Ejecucion: $URL_EJECUCION"
