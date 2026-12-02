@@ -55,8 +55,10 @@ jobs:
         if: failure() && steps.sondeo.outcome == 'failure'
         env:
           CRITICOS: ${{ steps.sondeo.outputs.criticos }}
-        run: bash scripts/monitoreo/alerta_github.sh abrir "$TITULO_ALERTA" "Sin respuesta correcta tras tres intentos consecutivos en: $CRITICOS. Ejecucion: $URL_EJECUCION"
+        run: |
+          bash scripts/monitoreo/alerta_github.sh abrir "$TITULO_ALERTA" "Sin respuesta correcta tras tres intentos consecutivos en: $CRITICOS. Ejecucion: $URL_EJECUCION"
 
       - name: Cerrar la alerta si estaba abierta
         if: success()
-        run: bash scripts/monitoreo/alerta_github.sh cerrar "$TITULO_ALERTA" "Servicio recuperado: todos los controles respondieron. Ejecucion: $URL_EJECUCION"
+        run: |
+          bash scripts/monitoreo/alerta_github.sh cerrar "$TITULO_ALERTA" "Servicio recuperado: todos los controles respondieron. Ejecucion: $URL_EJECUCION"

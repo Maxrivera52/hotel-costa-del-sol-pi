@@ -76,8 +76,10 @@ jobs:
 
       - name: Abrir o actualizar la alerta
         if: failure()
-        run: bash scripts/monitoreo/alerta_github.sh abrir "$TITULO_ALERTA" "El ensayo de restauracion no se completo o la copia no supero los controles. Ejecucion: $URL_EJECUCION"
+        run: |
+          bash scripts/monitoreo/alerta_github.sh abrir "$TITULO_ALERTA" "El ensayo de restauracion no se completo o la copia no supero los controles. Ejecucion: $URL_EJECUCION"
 
       - name: Cerrar la alerta si estaba abierta
         if: success()
-        run: bash scripts/monitoreo/alerta_github.sh cerrar "$TITULO_ALERTA" "Ensayo de restauracion correcto. Ejecucion: $URL_EJECUCION"
+        run: |
+          bash scripts/monitoreo/alerta_github.sh cerrar "$TITULO_ALERTA" "Ensayo de restauracion correcto. Ejecucion: $URL_EJECUCION"
