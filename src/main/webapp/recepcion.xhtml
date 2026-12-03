@@ -9,7 +9,7 @@
 
     <ui:define name="content">
         <div class="py-4">
-            <div class="mb-4">
+            <div class="cds-section-heading mb-4">
                 <div class="mb-1">
                     <span class="badge #{loginBean.esAdmin ? 'badge-cds-navy' : 'badge-cds-gold'} px-3 py-1">
                         Acceso Autorizado:#{loginBean.esAdmin ? 'ADMINISTRADOR GENERAL' : 'RECEPCIÓN FRONT-DESK'}
@@ -29,21 +29,21 @@
                  El contador indica cuántas reservas esperan esa operación y se actualiza tras cada una. -->
             <h:panelGroup id="panelAcciones" layout="block" styleClass="row g-3 mb-4">
                 <div class="col-md-4">
-                    <button type="button" class="btn btn-cds-action w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
+                    <button type="button" class="btn btn-cds-action w-100 h-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
                             data-bs-toggle="modal" data-bs-target="#modalPago">
                         <span class="text-start"><i class="bi bi-credit-card me-2"></i>1. Verificar pago / voucher</span>
                         <span class="badge">#{recepcionBean.reservasPendientesPago.size()} con saldo</span>
                     </button>
                 </div>
                 <div class="col-md-4">
-                    <button type="button" class="btn btn-cds-action w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
+                    <button type="button" class="btn btn-cds-action w-100 h-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
                             data-bs-toggle="modal" data-bs-target="#modalCheckin">
                         <span class="text-start"><i class="bi bi-door-open me-2"></i>2. Registrar check-in</span>
                         <span class="badge">#{recepcionBean.reservasParaCheckin.size()} por llegar</span>
                     </button>
                 </div>
                 <div class="col-md-4">
-                    <button type="button" class="btn btn-cds-action w-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
+                    <button type="button" class="btn btn-cds-action w-100 h-100 py-3 fw-bold d-flex justify-content-between align-items-center gap-2"
                             data-bs-toggle="modal" data-bs-target="#modalCheckout">
                         <span class="text-start"><i class="bi bi-box-arrow-right me-2"></i>3. Registrar check-out</span>
                         <span class="badge">#{recepcionBean.reservasEnCheckin.size()} en curso</span>
@@ -305,7 +305,7 @@
                 <div class="row g-4 mb-4">
                     <div class="col-lg-7">
                         <div class="card cds-card shadow-sm h-100">
-                            <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
+                            <div class="card-header cds-card-header-light py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                                 <h6 class="fw-bold mb-0 cds-text-navy"><i class="bi bi-person-workspace cds-icon-gold me-2"></i> Control de Estancias (Check-in / Check-out)</h6>
                                 <span class="badge badge-cds-subtle">Total: #{recepcionBean.listaEstancias.size()}</span>
                             </div>
@@ -315,7 +315,7 @@
                                         <div class="p-4 text-center text-muted small">No se registran estancias aún.</div>
                                     </h:panelGroup>
                                     <h:panelGroup rendered="#{not recepcionBean.paginadorEstancias.vacio}">
-                                        <div class="table-responsive">
+                                        <div class="table-responsive cds-data-scroll">
                                             <h:dataTable value="#{recepcionBean.paginadorEstancias.pagina}" var="est"
                                                          styleClass="table table-sm table-hover table-cds align-middle mb-0">
                                                 <h:column>
@@ -355,7 +355,7 @@
 
                     <div class="col-lg-5">
                         <div class="card cds-card shadow-sm h-100">
-                            <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
+                            <div class="card-header cds-card-header-light py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                                 <h6 class="fw-bold mb-0 cds-text-navy"><i class="bi bi-receipt-cutoff cds-icon-gold me-2"></i> Pagos y Comprobantes Emitidos</h6>
                                 <span class="badge badge-cds-subtle">Total: #{recepcionBean.listaPagos.size()}</span>
                             </div>
@@ -366,7 +366,7 @@
                                         <div class="p-4 text-center text-muted small">No se registran pagos verificados.</div>
                                     </h:panelGroup>
                                     <h:panelGroup rendered="#{not recepcionBean.paginadorPagos.vacio}">
-                                        <div class="table-responsive">
+                                        <div class="table-responsive cds-data-scroll">
                                             <h:dataTable value="#{recepcionBean.paginadorPagos.pagina}" var="pag"
                                                          styleClass="table table-sm table-hover table-cds align-middle mb-0">
                                                 <h:column>
@@ -408,7 +408,7 @@
 
                 <!-- Bitacora de Auditoria y Seguridad (Logback + AuditoriaDAO) -->
                 <div class="card cds-card shadow-sm">
-                    <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
+                    <div class="card-header cds-card-header-light py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <h6 class="fw-bold mb-0 cds-text-navy">
                             <i class="bi bi-shield-check cds-icon-gold me-2"></i> Bitácora de Auditoría de Seguridad y Operaciones
                         </h6>
@@ -420,7 +420,7 @@
                                 <div class="p-4 text-center text-muted small">Sin eventos de auditoría registrados.</div>
                             </h:panelGroup>
                             <h:panelGroup rendered="#{not recepcionBean.paginadorAuditoria.vacio}">
-                                <div class="table-responsive">
+                                <div class="table-responsive cds-data-scroll">
                                     <h:dataTable value="#{recepcionBean.paginadorAuditoria.pagina}" var="aud"
                                                  styleClass="table table-sm table-striped table-cds align-middle mb-0">
                                         <h:column>
