@@ -20,7 +20,7 @@
 
         <div class="container py-5">
             <!-- Filtros JSF por Categoría -->
-            <h:form id="formFiltroCarta" styleClass="d-flex flex-wrap justify-content-center gap-2 mb-4 rounded-4 border bg-white p-3">
+            <h:form id="formFiltroCarta" styleClass="d-flex flex-wrap justify-content-center gap-2 mb-4">
                 <h:commandButton value="Todos los Platos" action="#{restauranteBean.filtrarCategoria('todos')}"
                                  styleClass="btn rounded-pill px-4 fw-semibold #{restauranteBean.categoriaActiva eq 'todos' ? 'btn-cds-navy' : 'btn-cds-outline-navy'}"/>
                 <h:commandButton value="Desayunos" action="#{restauranteBean.filtrarCategoria('desayuno')}"
@@ -34,7 +34,7 @@
             <!-- Detalle del Plato Seleccionado -->
             <h:panelGroup rendered="#{restauranteBean.platoSeleccionado ne null}">
                 <div class="card shadow border-warning mb-4">
-                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2" style="background-color: #1e2a3a; color: #f9e7c2;">
+                    <div class="card-header d-flex justify-content-between align-items-center" style="background-color: #1e2a3a; color: #f9e7c2;">
                         <strong>#{restauranteBean.platoSeleccionado.titulo} — #{restauranteBean.platoSeleccionado.precioTexto}</strong>
                         <h:form styleClass="m-0">
                             <h:commandButton value="Cerrar" action="#{restauranteBean.cerrarDetalle}" styleClass="btn btn-sm btn-outline-light"/>
@@ -64,7 +64,7 @@
                 <div class="row g-4">
                     <ui:repeat value="#{restauranteBean.listaPlatos}" var="plato">
                         <div class="col-12 col-md-6 col-lg-4">
-                            <div class="card h-100 shadow-sm rounded-4 border-0 overflow-hidden">
+                            <div class="card h-100 shadow-sm border-0 overflow-hidden">
                                 <div class="position-relative">
                                     <img src="#{request.contextPath}/image/#{plato.imagenUrl}"
                                          alt="#{plato.titulo}"
@@ -103,7 +103,7 @@
                     <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2" style="color: #c7a44b;"></i> Horarios de Atención — Restaurante Paprika</h5>
                 </div>
                 <div class="card-body p-0">
-                    <div class="table-responsive cds-data-scroll">
+                    <div class="table-responsive">
                         <table class="table table-hover mb-0">
                             <thead class="table-light">
                                 <tr>
