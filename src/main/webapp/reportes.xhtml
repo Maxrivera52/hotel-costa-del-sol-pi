@@ -9,7 +9,7 @@
 
     <ui:define name="content">
         <div class="py-4">
-            <div class="cds-section-heading d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
                 <div>
                     <span class="badge badge-cds-navy px-3 py-1 mb-1">Exclusivo Administrador (CU12 / RN09)</span>
                     <h2 class="cds-page-title mb-1">
@@ -25,7 +25,7 @@
 
             <!-- Selector de Periodo -->
             <div class="card cds-card shadow-sm mb-4">
-                <div class="card-body cds-report-controls p-3 bg-white">
+                <div class="card-body p-3 bg-white">
                     <h:form id="formPeriodo" styleClass="row g-3 align-items-end">
                         <div class="col-md-4 col-xl-3">
                             <label class="form-label fw-semibold">Fecha Inicio:</label>
@@ -43,7 +43,7 @@
                             <h:commandButton value="Generar Reporte" action="#{reporteBean.generar}"
                                              styleClass="btn btn-cds-navy w-100 fw-bold"/>
                         </div>
-                        <div class="col-12 col-xl-4 cds-report-exports d-flex flex-wrap gap-2 justify-content-xl-end">
+                        <div class="col-12 col-xl-4 d-flex flex-wrap gap-2 justify-content-md-end">
                             <h:commandButton value="Excel Reservas" action="#{reporteBean.exportarReservasExcel}" styleClass="btn btn-success btn-sm fw-semibold"/>
                             <h:commandButton value="Excel Ocupación" action="#{reporteBean.exportarOcupacionExcel}" styleClass="btn btn-outline-success btn-sm fw-semibold"/>
                             <h:commandButton value="Excel Pagos" action="#{reporteBean.exportarPagosExcel}" styleClass="btn btn-cds-outline-navy btn-sm fw-semibold"/>
@@ -55,26 +55,26 @@
             <!-- KPIs Comparativos: Reservas vs Pagos Cobrados (RN09) -->
             <h:panelGroup rendered="#{reporteBean.resumen ne null}">
                 <div class="row g-3 mb-4">
-                    <div class="col-sm-6 col-lg-3">
-                        <div class="card card-stat cds-report-metric h-100 shadow-sm cds-kpi-navy p-3 bg-white">
+                    <div class="col-md-3">
+                        <div class="card card-stat shadow-sm cds-kpi-navy p-3 bg-white">
                             <small class="text-muted fw-semibold">RESERVAS EN EL PERÍODO</small>
                             <h3 class="fw-bold cds-text-navy mb-0">#{reporteBean.resumen.totalReservasPeriodo}</h3>
                         </div>
                     </div>
-                    <div class="col-sm-6 col-lg-3">
-                        <div class="card card-stat cds-report-metric h-100 shadow-sm cds-kpi-slate p-3 bg-white">
+                    <div class="col-md-3">
+                        <div class="card card-stat shadow-sm cds-kpi-slate p-3 bg-white">
                             <small class="text-muted fw-semibold">MONTO RESERVADO ACTIVO</small>
                             <h3 class="fw-bold cds-text-navy mb-0">S/ #{reporteBean.resumen.montoTotalReservado}</h3>
                         </div>
                     </div>
-                    <div class="col-sm-6 col-lg-3">
-                        <div class="card card-stat cds-report-metric h-100 shadow-sm cds-kpi-success p-3 bg-white">
+                    <div class="col-md-3">
+                        <div class="card card-stat shadow-sm cds-kpi-success p-3 bg-white">
                             <small class="text-muted fw-semibold">PAGOS VERIFICADOS</small>
                             <h3 class="fw-bold text-success mb-0">#{reporteBean.resumen.cantidadPagosVerificados}</h3>
                         </div>
                     </div>
-                    <div class="col-sm-6 col-lg-3">
-                        <div class="card card-stat cds-report-metric h-100 shadow-sm cds-kpi-gold p-3 bg-white">
+                    <div class="col-md-3">
+                        <div class="card card-stat shadow-sm cds-kpi-gold p-3 bg-white">
                             <small class="text-muted fw-semibold">INGRESOS COBRADOS REALES</small>
                             <h3 class="fw-bold cds-text-gold mb-0">S/ #{reporteBean.resumen.montoTotalCobrado}</h3>
                         </div>
@@ -83,7 +83,7 @@
 
                 <!-- Tabla de Ocupación por Categoría -->
                 <div class="card cds-card shadow-sm mb-4">
-                    <div class="card-header cds-card-header-light py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
                         <h6 class="fw-bold mb-0 cds-text-navy"><i class="bi bi-building-check cds-icon-gold me-2"></i> Reporte de Ocupación por Categoría</h6>
                         <span class="badge badge-cds-subtle">Total categorías: #{reporteBean.paginadorOcupacion.totalRegistros}</span>
                     </div>
@@ -93,7 +93,7 @@
                                 <div class="p-3 text-muted">No se registran categorías activas para el período indicado.</div>
                             </h:panelGroup>
                             <h:panelGroup rendered="#{not reporteBean.paginadorOcupacion.vacio}">
-                                <div class="table-responsive cds-data-scroll">
+                                <div class="table-responsive">
                                     <h:dataTable value="#{reporteBean.paginadorOcupacion.pagina}" var="oc" styleClass="table table-hover table-striped table-cds mb-0">
                                         <h:column><f:facet name="header">Categoría</f:facet><strong class="cds-text-navy">#{oc.nombreTipo}</strong></h:column>
                                         <h:column><f:facet name="header">Hab. Activas</f:facet>#{oc.totalHabitacionesActivas}</h:column>
@@ -117,7 +117,7 @@
 
                 <!-- Tabla de Pagos Reales en el Período -->
                 <div class="card cds-card shadow-sm">
-                    <div class="card-header cds-card-header-light py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="card-header cds-card-header-light py-3 d-flex justify-content-between align-items-center">
                         <h6 class="fw-bold mb-0 cds-text-navy"><i class="bi bi-cash-stack cds-icon-gold me-2"></i> Detalle de Pagos Cobrados en el Período</h6>
                         <span class="badge badge-cds-subtle">Total pagos: #{reporteBean.paginadorPagos.totalRegistros}</span>
                     </div>
@@ -127,7 +127,7 @@
                                 <div class="p-3 text-muted">No se registran pagos verificados en el rango de fechas seleccionado.</div>
                             </h:panelGroup>
                             <h:panelGroup rendered="#{not reporteBean.paginadorPagos.vacio}">
-                                <div class="table-responsive cds-data-scroll">
+                                <div class="table-responsive">
                                     <h:dataTable value="#{reporteBean.paginadorPagos.pagina}" var="pg"
                                                  styleClass="table table-sm table-hover table-cds mb-0">
                                         <h:column><f:facet name="header">Fecha</f:facet>#{pg.fechaPagoFormateada}</h:column>
