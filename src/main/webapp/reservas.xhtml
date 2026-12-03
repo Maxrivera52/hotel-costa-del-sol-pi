@@ -9,7 +9,7 @@
 
     <ui:define name="content">
         <div class="py-4">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+            <div class="cds-section-heading d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
                 <div>
                     <div class="mb-1">
                         <span class="badge #{loginBean.esPersonalOperativo ? 'badge-cds-navy' : 'badge-cds-gold'} px-3 py-1">
@@ -193,7 +193,7 @@
 
             <!-- Buscador de Disponibilidad por Fechas y Huéspedes (CU04) -->
             <div class="card cds-card shadow-sm mb-4">
-                <div class="card-header cds-card-header py-3">
+                <div class="card-header cds-card-header cds-form-heading py-3">
                     <h5 class="mb-0 fw-bold">
                         <i class="bi bi-search me-2"></i> Buscador de Disponibilidad por Fechas y Huéspedes
                     </h5>
@@ -236,7 +236,7 @@
                         </h:panelGroup>
 
                         <h:panelGroup id="panelResultadosDisp" layout="block" rendered="#{not empty reservaBean.resultadosDisponibilidad}">
-                            <div class="table-responsive mt-3 border rounded">
+                            <div class="table-responsive cds-data-scroll mt-3 border rounded">
                                 <h:dataTable value="#{reservaBean.paginadorDisponibilidad.pagina}" var="disp"
                                              styleClass="table table-sm table-hover table-cds align-middle mb-0">
                                     <h:column>
@@ -281,7 +281,7 @@
 
             <!-- Formulario de Cotización y Nueva Reserva -->
             <div class="card cds-card shadow-sm mb-4">
-                <div class="card-header cds-card-header py-3">
+                <div class="card-header cds-card-header cds-form-heading py-3">
                     <h5 class="mb-0 fw-bold">
                         <i class="bi bi-calculator me-2"></i> Cotizador y Registro de Nueva Reserva
                     </h5>
@@ -479,7 +479,7 @@
                         </h:panelGroup>
 
                         <h:panelGroup rendered="#{not reservaBean.paginadorReservas.vacio}">
-                            <div class="table-responsive">
+                            <div class="table-responsive cds-data-scroll">
                                 <h:dataTable value="#{reservaBean.paginadorReservas.pagina}" var="res"
                                              styleClass="table table-hover table-striped table-cds align-middle mb-0">
                                     <h:column>
