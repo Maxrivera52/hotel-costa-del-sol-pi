@@ -634,3 +634,49 @@ textarea.is-valid {
     font-size: 0.875rem;
     margin-top: auto;
 }
+
+/* Encabezados y tablas de reservas y reportes */
+.cds-section-heading {
+    padding: clamp(1rem, 3vw, 1.75rem);
+    border: 1px solid var(--cds-border);
+    border-inline-start: 4px solid var(--cds-gold);
+    border-radius: .75rem;
+    background: linear-gradient(120deg, #fff 65%, var(--cds-gold-subtle));
+}
+
+.cds-section-heading .cds-page-title {
+    font-size: clamp(1.35rem, 2.35vw, 2rem);
+}
+
+.cds-section-heading p {
+    max-width: 70ch;
+}
+
+.cds-form-heading {
+    border-bottom: 2px solid var(--cds-gold);
+}
+
+.cds-data-scroll .table > :not(caption) > * > * {
+    padding: .7rem .875rem;
+    vertical-align: middle;
+}
+
+.cds-report-controls .form-label {
+    color: var(--cds-navy);
+}
+
+.cds-report-metric {
+    gap: .4rem;
+}
+
+.cds-report-metric h3 {
+    overflow-wrap: anywhere;
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 575.98px) {
+    .cds-report-exports .btn {
+        flex: 1 1 8rem;
+    }
+}
