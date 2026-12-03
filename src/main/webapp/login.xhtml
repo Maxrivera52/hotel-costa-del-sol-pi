@@ -21,9 +21,9 @@
 
                         <h:form id="formLogin">
                             <div class="mb-3">
-                                <label for="username" class="form-label fw-semibold text-secondary">
+                                <h:outputLabel for="username" styleClass="form-label fw-semibold text-secondary">
                                     <i class="bi bi-person me-1"></i> Nombre de Usuario
-                                </label>
+                                </h:outputLabel>
                                 <h:inputText id="username" 
                                              value="#{loginBean.username}" 
                                              styleClass="form-control form-control-lg"
@@ -33,9 +33,9 @@
                             </div>
 
                             <div class="mb-4">
-                                <label for="password" class="form-label fw-semibold text-secondary">
+                                <h:outputLabel for="password" styleClass="form-label fw-semibold text-secondary">
                                     <i class="bi bi-key me-1"></i> Contraseña
-                                </label>
+                                </h:outputLabel>
                                 <h:inputSecret id="password" 
                                                value="#{loginBean.password}" 
                                                styleClass="form-control form-control-lg"
