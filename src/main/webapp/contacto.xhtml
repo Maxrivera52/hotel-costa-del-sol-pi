@@ -25,7 +25,7 @@
             </section>
 
             <!-- Formulario de Contacto / Pre-reserva Persistente en PostgreSQL -->
-            <section class="formulario">
+            <section class="formulario rounded-4 shadow-sm">
                 <h2>Envíanos tu Consulta o Solicitud</h2>
                 <h:messages globalOnly="true" showDetail="true" styleClass="alert alert-info list-unstyled py-2 px-3 mb-3"/>
                 <h:form id="formContacto">
@@ -113,7 +113,7 @@
                                 <div class="p-4 text-center text-muted">No hay consultas registradas.</div>
                             </h:panelGroup>
                             <h:panelGroup rendered="#{not contactoBean.paginadorConsultas.vacio}">
-                                <div class="table-responsive">
+                                <div class="table-responsive cds-data-scroll">
                                     <h:dataTable value="#{contactoBean.paginadorConsultas.pagina}" var="con" styleClass="table table-sm table-hover table-cds align-middle mb-0">
                                         <h:column><f:facet name="header">#</f:facet>#{con.idConsulta}</h:column>
                                         <h:column>
